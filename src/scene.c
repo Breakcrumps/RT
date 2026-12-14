@@ -1,0 +1,263 @@
+#include "scene.h"
+#include "ray.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+#define GROW_ARRAY(ptr, count, cap, type) \
+    do { \
+        if ((count) >= (cap)) { \
+            (cap) = (cap) < 8 ? 8 : (cap) << 1; \
+            (ptr) = realloc((ptr), sizeof(type) * (size_t)(cap)); \
+        } \
+    } while (0)
+
+void scene_init(Scene *sc)
+{
+    memset(sc, 0, sizeof(*sc));
+    sc->width = 800;
+    sc->height = 600;
+    sc->spp = 16;
+    sc->max_depth = 8;
+    sc->shadow_samples = 4;
+    sc->sample_mode = SAMPLE_HAMMERSLEY;
+    sc->bg_bottom = v3(1.f, 1.f, 1.f);
+    sc->bg_top = v3(.45f, .68f, 1.f);
+    sc->camera = camera_create(
+        v3(0, 2, 5),
+        v3(0, .5f, 0),
+        v3(0, 1, 0),
+        45.f, 4.f / 3.f
+    );
+}
+
+void scene_free(Scene *sc)
+{
+    free(sc->materials);
+    free(sc->lights);
+    free(sc->spheres);
+    free(sc->quads);
+    free(sc->tris);
+    free(sc->boxes);
+    memset(sc, 0, sizeof(*sc));
+}
+
+int scene_add_material(Scene *sc, Material m)
+{
+    GROW_ARRAY(sc->materials, sc->mat_count, sc->mat_cap, Material);
+    sc->materials[sc->mat_count] = m;
+    return sc->mat_count++;
+}
+
+int scene_add_light(Scene *sc, Light l)
+{
+    if (l.type == LIGHT_DIRECTIONAL)
+        l.pos_or_dir = v3_norm(l.pos_or_dir);
+    GROW_ARRAY(sc->lights, sc->light_count, sc->light_cap, Light);
+    sc->lights[sc->light_count] = l;
+    return sc->light_count++;
+}
+
+void scene_add_sphere(Scene *sc, Sphere s)
+{
+    GROW_ARRAY(sc->spheres, sc->sphere_count, sc->sphere_cap, Sphere);
+    sc->spheres[sc->sphere_count++] = s;
+}
+
+void scene_add_quad(Scene *sc, Quad q)
+{
+    GROW_ARRAY(sc->quads, sc->quad_count, sc->quad_cap, Quad);
+    sc->quads[sc->quad_count++] = q;
+}
+
+void scene_add_triangle(Scene *sc, Triangle t)
+{
+    GROW_ARRAY(sc->tris, sc->tri_count, sc->tri_cap, Triangle);
+    sc->tris[sc->tri_count++] = t;
+}
+
+void scene_add_box(Scene *sc, Box b)
+{
+    GROW_ARRAY(sc->boxes, sc->box_count, sc->box_cap, Box);
+    sc->boxes[sc->box_count++] = b;
+}
+
+bool scene_hit(const Scene *sc, Ray r, float t_min, float t_max, HitRecord *rec)
+{
+    HitRecord temp;
+    bool hit_anything = false;
+    float closest = t_max;
+
+    for (int i = 0; i < sc->sphere_count; i++) {
+        if (hit_sphere(&sc->spheres[i], r, t_min, closest, &temp)) {
+            hit_anything = true;
+            closest = temp.t;
+            *rec = temp;
+        }
+    }
+    for (int i = 0; i < sc->quad_count; i++) {
+        if (hit_quad(&sc->quads[i], r, t_min, closest, &temp)) {
+            hit_anything = true;
+            closest = temp.t;
+            *rec = temp;
+        }
+    }
+    for (int i = 0; i < sc->tri_count; i++) {
+        if (hit_triangle(&sc->tris[i], r, t_min, closest, &temp)) {
+            hit_anything = true;
+            closest = temp.t;
+            *rec = temp;
+        }
+    }
+    for (int i = 0; i < sc->box_count; i++) {
+        if (hit_box(&sc->boxes[i], r, t_min, closest, &temp)) {
+            hit_anything = true;
+            closest = temp.t;
+            *rec = temp;
+        }
+    }
+    return hit_anything;
+}
+
+// Early-exit shadow ray check (ignores glass/dielectrics so light passes through glass)
+bool scene_hit_any(const Scene *sc, Ray r, float t_min, float t_max)
+{
+    HitRecord temp;
+    for (int i = 0; i < sc->sphere_count; i++) {
+        if (sc->materials[sc->spheres[i].mat_id].type == MAT_DIELECTRIC)
+            continue;
+        if (hit_sphere(&sc->spheres[i], r, t_min, t_max, &temp))
+            return true;
+    }
+    for (int i = 0; i < sc->quad_count; i++) {
+        if (sc->materials[sc->quads[i].mat_id].type == MAT_DIELECTRIC)
+            continue;
+        if (hit_quad(&sc->quads[i], r, t_min, t_max, &temp))
+            return true;
+    }
+    for (int i = 0; i < sc->tri_count; i++) {
+        if (sc->materials[sc->tris[i].mat_id].type == MAT_DIELECTRIC)
+            continue;
+        if (hit_triangle(&sc->tris[i], r, t_min, t_max, &temp))
+            return true;
+    }
+    for (int i = 0; i < sc->box_count; i++) {
+        if (sc->materials[sc->boxes[i].mat_id].type == MAT_DIELECTRIC)
+            continue;
+        if (hit_box(&sc->boxes[i], r, t_min, t_max, &temp))
+            return true;
+    }
+    return false;
+}
+
+bool scene_load_config(Scene *sc, const char *path)
+{
+    FILE *f;
+    if (fopen_s(&f, path, "r"))
+        return false;
+
+    Vec3 cam_from = v3(0, 2, 5), cam_at = v3(0, .5f, 0), cam_up = v3(0, 1, 0);
+    float cam_fov = 45.f;
+
+    char line[512];
+    while (fgets(line, sizeof(line), f)) {
+        char *p = line;
+        while (isspace(*p))
+            p++;
+        if (*p == '\0' || *p == '#')
+            continue;
+
+        char key[64];
+        if (sscanf_s(p, "%63s", key) != 1)
+            continue;
+
+        if (!strcmp(key, "res")) {
+            sscanf_s(p + 3, "%d%d", &sc->width, &sc->height);
+        } else if (!strcmp(key, "spp")) {
+            sscanf_s(p + 3, "%d", &sc->spp);
+        } else if (!strcmp(key, "depth")) {
+            sscanf_s(p + 5, "%d", &sc->max_depth);
+        } else if (!strcmp(key, "sampler")) {
+            char mode[32];
+            if (sscanf_s(p + 7, "%31s", mode) == 1) {
+                if (!strcmp(mode, "regular"))
+                    sc->sample_mode = SAMPLE_REGULAR;
+                else if (!strcmp(mode, "random"))
+                    sc->sample_mode = SAMPLE_RANDOM;
+                else
+                    sc->sample_mode = SAMPLE_HAMMERSLEY;
+            }
+        } else if (!strcmp(key, "cam")) {
+            sscanf_s(
+                p + 3, "%f%f%f%f%f%f%f%f%f%f",
+                &cam_from.x, &cam_from.y, &cam_from.z,
+                &cam_at.x, &cam_at.y, &cam_at.z,
+                &cam_up.x, &cam_up.y, &cam_up.z, &cam_fov
+            );
+        } else if (!strcmp(key, "mat_diffuse")) {
+            Material m = { .type = MAT_DIFFUSE, .shininess = 32.f, .ks = .2f };
+            sscanf_s(p + 11, "%f%f%f%f%f", &m.albedo.r, &m.albedo.g, &m.albedo.b, &m.ks, &m.shininess);
+            scene_add_material(sc, m);
+        } else if (!strcmp(key, "mat_metal")) {
+            Material m = { .type = MAT_METAL };
+            sscanf_s(p + 9, "%f%f%f%f", &m.albedo.r, &m.albedo.g, &m.albedo.b, &m.fuzz);
+            scene_add_material(sc, m);
+        } else if (!strcmp(key, "mat_glass")) {
+            Material m = { .type = MAT_DIELECTRIC, .albedo = v3(1, 1, 1), .ior = 1.5f };
+            sscanf_s(p + 9, "%f%f%f%f", &m.ior, &m.albedo.r, &m.albedo.g, &m.albedo.b);
+            scene_add_material(sc, m);
+        } else if (!strcmp(key, "light_dir")) {
+            Light l = { .type = LIGHT_DIRECTIONAL };
+            sscanf_s(
+                p + 9, "%f%f%f%f%f%f%f",
+                &l.pos_or_dir.x, &l.pos_or_dir.y, &l.pos_or_dir.z,
+                &l.color.r, &l.color.g, &l.color.b, &l.intensity
+            );
+            scene_add_light(sc, l);
+        } else if (!strcmp(key, "light_point")) {
+            Light l = { .type = LIGHT_POINT };
+            sscanf_s(
+                p + 11, "%f%f%f%f%f%f%f%f",
+                &l.pos_or_dir.x, &l.pos_or_dir.y, &l.pos_or_dir.z,
+                &l.color.r, &l.color.g, &l.color.b, &l.intensity, &l.radius
+            );
+            scene_add_light(sc, l);
+        } else if (!strcmp(key, "sphere")) {
+            Sphere s;
+            sscanf_s(p + 6, "%f%f%f%f%d", &s.center.x, &s.center.y, &s.center.z, &s.radius, &s.mat_id);
+            scene_add_sphere(sc, s);
+        } else if (!strcmp(key, "quad")) {
+            Vec3 q, u, v;
+            int mat_id, unb = 0;
+            sscanf_s(
+                p + 4, "%f %f %f %f %f %f %f %f %f %d %d",
+                &q.x, &q.y, &q.z, &u.x, &u.y, &u.z, &v.x, &v.y, &v.z, &mat_id, &unb
+            );
+            scene_add_quad(sc, quad(q, u, v, unb != 0, mat_id));
+        } else if (!strcmp(key, "box")) {
+            Box b;
+            sscanf_s(
+                p + 3, "%f %f %f %f %f %f %d",
+                &b.min.x, &b.min.y, &b.min.z, &b.max.x, &b.max.y, &b.max.z, &b.mat_id
+            );
+            scene_add_box(sc, b);
+        } else if (!strcmp(key, "tri")) {
+            Triangle t = { .uv0 = {0, 0}, .uv1 = {1, 0}, .uv2 = {0.5f, 1} };
+            sscanf_s(
+                p + 3, "%f %f %f %f %f %f %f %f %f %d",
+                &t.v0.x, &t.v0.y, &t.v0.z,
+                &t.v1.x, &t.v1.y, &t.v1.z,
+                &t.v2.x, &t.v2.y, &t.v2.z, &t.mat_id
+            );
+            scene_add_triangle(sc, t);
+        }
+    }
+
+    fclose(f);
+    sc->camera = camera_create(
+        cam_from, cam_at, cam_up, 
+        cam_fov, (float)sc->width / sc->height
+    );
+    return true;
+}
