@@ -1,4 +1,7 @@
 #include "scene.h"
+#include "bvh.h"
+#include "caustics.h"
+#include "obj_loader.h"
 #include "ray.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,6 +33,8 @@ void scene_init(Scene *sc)
         v3(0, 1, 0),
         45.f, 4.f / 3.f
     );
+    sc->mesh_mat_id = -1;
+    sc->caustics.target_quad_idx = -1;
 }
 
 void scene_free(Scene *sc)
@@ -40,6 +45,9 @@ void scene_free(Scene *sc)
     free(sc->quads);
     free(sc->tris);
     free(sc->boxes);
+    free(sc->mesh_tris);
+    bvh_free(&sc->mesh_bvh);
+    caustics_free(&sc->caustics);
     memset(sc, 0, sizeof(*sc));
 }
 
@@ -77,13 +85,19 @@ void scene_add_triangle(Scene *sc, Triangle t)
     sc->tris[sc->tri_count++] = t;
 }
 
+void scene_add_mesh_triangle(Scene *sc, Triangle t)
+{
+    GROW_ARRAY(sc->mesh_tris, sc->mesh_tri_count, sc->mesh_tri_cap, Triangle);
+    sc->mesh_tris[sc->mesh_tri_count++] = t;
+}
+
 void scene_add_box(Scene *sc, Box b)
 {
     GROW_ARRAY(sc->boxes, sc->box_count, sc->box_cap, Box);
     sc->boxes[sc->box_count++] = b;
 }
 
-bool scene_hit(const Scene *sc, Ray r, float t_min, float t_max, HitRecord *rec)
+bool scene_hit(const Scene *sc, Ray r, float t_min, float t_max, HitRecord *rec, RayStats *stats)
 {
     HitRecord temp;
     bool hit_anything = false;
@@ -101,6 +115,7 @@ bool scene_hit(const Scene *sc, Ray r, float t_min, float t_max, HitRecord *rec)
             hit_anything = true;
             closest = temp.t;
             *rec = temp;
+            rec->is_caustic_receiver = i == sc->caustics.target_quad_idx;
         }
     }
     for (int i = 0; i < sc->tri_count; i++) {
@@ -117,36 +132,40 @@ bool scene_hit(const Scene *sc, Ray r, float t_min, float t_max, HitRecord *rec)
             *rec = temp;
         }
     }
+    if (sc->mesh_bvh.node_count > 0) {
+        if (bvh_hit(&sc->mesh_bvh, r, t_min, closest, &temp, stats)) {
+            hit_anything = true;
+            closest = temp.t;
+            *rec = temp;
+        }
+    }
     return hit_anything;
 }
 
 // Early-exit shadow ray check (ignores glass/dielectrics so light passes through glass)
-bool scene_hit_any(const Scene *sc, Ray r, float t_min, float t_max)
+bool scene_hit_any(const Scene *sc, Ray r, float t_min, float t_max, RayStats *stats)
 {
     HitRecord temp;
     for (int i = 0; i < sc->sphere_count; i++) {
-        if (sc->materials[sc->spheres[i].mat_id].type == MAT_DIELECTRIC)
-            continue;
         if (hit_sphere(&sc->spheres[i], r, t_min, t_max, &temp))
             return true;
     }
     for (int i = 0; i < sc->quad_count; i++) {
-        if (sc->materials[sc->quads[i].mat_id].type == MAT_DIELECTRIC)
-            continue;
         if (hit_quad(&sc->quads[i], r, t_min, t_max, &temp))
             return true;
     }
     for (int i = 0; i < sc->tri_count; i++) {
-        if (sc->materials[sc->tris[i].mat_id].type == MAT_DIELECTRIC)
-            continue;
         if (hit_triangle(&sc->tris[i], r, t_min, t_max, &temp))
             return true;
     }
     for (int i = 0; i < sc->box_count; i++) {
-        if (sc->materials[sc->boxes[i].mat_id].type == MAT_DIELECTRIC)
-            continue;
         if (hit_box(&sc->boxes[i], r, t_min, t_max, &temp))
             return true;
+    }
+    if (sc->mesh_bvh.node_count > 0 && sc->mesh_mat_id >= 0) {
+        // if (sc->materials[sc->mesh_mat_id].type != MAT_DIELECTRIC) {
+            if (bvh_hit_any(&sc->mesh_bvh, r, t_min, t_max, stats))
+                return true;
     }
     return false;
 }
@@ -231,30 +250,46 @@ bool scene_load_config(Scene *sc, const char *path)
             Vec3 q, u, v;
             int mat_id, unb = 0;
             sscanf_s(
-                p + 4, "%f %f %f %f %f %f %f %f %f %d %d",
+                p + 4, "%f%f%f%f%f%f%f%f%f%d%d",
                 &q.x, &q.y, &q.z, &u.x, &u.y, &u.z, &v.x, &v.y, &v.z, &mat_id, &unb
             );
             scene_add_quad(sc, quad(q, u, v, unb != 0, mat_id));
         } else if (!strcmp(key, "box")) {
             Box b;
             sscanf_s(
-                p + 3, "%f %f %f %f %f %f %d",
+                p + 3, "%f%f%f%f%f%f%d",
                 &b.min.x, &b.min.y, &b.min.z, &b.max.x, &b.max.y, &b.max.z, &b.mat_id
             );
             scene_add_box(sc, b);
         } else if (!strcmp(key, "tri")) {
             Triangle t = { .uv0 = {0, 0}, .uv1 = {1, 0}, .uv2 = {0.5f, 1} };
             sscanf_s(
-                p + 3, "%f %f %f %f %f %f %f %f %f %d",
+                p + 3, "%f%f%f%f%f%f%f%f%f%d",
                 &t.v0.x, &t.v0.y, &t.v0.z,
                 &t.v1.x, &t.v1.y, &t.v1.z,
                 &t.v2.x, &t.v2.y, &t.v2.z, &t.mat_id
             );
             scene_add_triangle(sc, t);
+        } else if (!strcmp(key, "mesh")) {
+            char obj_path[256];
+            Vec3 pos;
+            float scale;
+            int mat_id, smooth = 1;
+            if (sscanf_s(
+                p + 4, "%255s%f%f%f%f%d%d",
+                obj_path, (unsigned)sizeof(obj_path),
+                &pos.x, &pos.y, &pos.z, &scale, &mat_id, &smooth) >= 6
+            )
+            {
+                if (scene_load_obj_mesh(sc, obj_path, pos, scale, mat_id, smooth != 0))
+                    sc->mesh_mat_id = mat_id;
+            }
         }
     }
 
     fclose(f);
+    if (sc->mesh_tri_count > 0)
+        bvh_build(&sc->mesh_bvh, sc->mesh_tris, sc->mesh_tri_count);
     sc->camera = camera_create(
         cam_from, cam_at, cam_up, 
         cam_fov, (float)sc->width / sc->height

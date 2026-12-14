@@ -1,11 +1,14 @@
 #ifndef SCENE_H
 #define SCENE_H
 
+#include "caustics.h"
 #include "vec.h"
 #include "camera.h"
 #include "primitives.h"
+#include "bvh.h"
 
 struct ray;
+struct ray_stats;
 struct hit_record;
 
 typedef enum {
@@ -64,6 +67,13 @@ typedef struct scene {
 
     Box *boxes;
     int box_count, box_cap;
+
+    Triangle *mesh_tris;
+    u32 mesh_tri_count, mesh_tri_cap;
+    BVH mesh_bvh;
+    int mesh_mat_id;
+
+    CausticMap caustics;
 } Scene;
 
 void scene_init(Scene *sc);
@@ -75,9 +85,15 @@ int scene_add_light(Scene *sc, Light l);
 void scene_add_sphere(Scene *sc, Sphere s);
 void scene_add_quad(Scene *sc, Quad q);
 void scene_add_triangle(Scene *sc, Triangle t);
+void scene_add_mesh_triangle(Scene *sc, Triangle t);
 void scene_add_box(Scene *sc, Box b);
 
-bool scene_hit(const Scene *sc, struct ray r, float t_min, float t_max, struct hit_record *rec);
-bool scene_hit_any(const Scene *sc, struct ray r, float t_min, float t_max);
+bool scene_hit(const Scene *sc, struct ray r, float t_min, float t_max, struct hit_record *rec, struct ray_stats *stats);
+bool scene_hit_any(const Scene *sc, struct ray r, float t_min, float t_max, struct ray_stats *stats);
+
+static inline ALWAYS_INLINE void scene_build_bvh(Scene *sc)
+{
+    bvh_build(&sc->mesh_bvh, sc->mesh_tris, sc->mesh_tri_count);
+}
 
 #endif

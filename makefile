@@ -5,7 +5,7 @@ INCS := -Isrc -Iexternal
 OMP := -fopenmp
 OPT := -O3 -march=native -ffast-math -flto=auto -s
 
-SRCS := $(wildcard src/*.c) main.c
+SRCS := $(wildcard src/*.c) $(wildcard history/*.c) main.c
 HDRS := $(wildcard src/*.h)
 
 ifeq ($(OS),Windows_NT)

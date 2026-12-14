@@ -1,4 +1,5 @@
 #define _USE_MATH_DEFINES
+#include "bvh.h"
 #include "renderer.h"
 #include "vec.h"
 #include "camera.h"
@@ -31,7 +32,7 @@ static inline float schlick_fresnel(float cosine, float ior)
 
 static Vec3 eval_direct_lighting(
     const Scene *sc, const HitRecord *rec, const Material *mat,
-    Vec3 view_dir, u32 *rng
+    Vec3 view_dir, u32 *rng, RayStats *stats
 )
 {
     Vec3 total = v3(0.f, 0.f, 0.f);
@@ -67,7 +68,7 @@ static Vec3 eval_direct_lighting(
                 continue;
 
             Ray shadow_ray = ray(shadow_orig, l_dir);
-            if (scene_hit_any(sc, shadow_ray, 1e-4f, max_dist - 1e-3f))
+            if (scene_hit_any(sc, shadow_ray, 1e-4f, max_dist - 1e-3f, stats))
                 continue;
 
             // Lambert diffuse + normalized Blinn-Phong specular
@@ -87,16 +88,20 @@ static Vec3 eval_direct_lighting(
 
     // Subtle ambient fill so unlit shadow sides are not pitch black
     Vec3 ambient = v3_scale(mat->albedo, .06f);
+    if (sc->caustics.data && rec->is_caustic_receiver) {
+        Vec3 c_irr = caustics_sample(&sc->caustics, rec->u, rec->v);
+        total = v3_add(total, v3_mul(mat->albedo, c_irr));
+    }
     return v3_add(total, ambient);
 }
 
-Vec3 trace_ray(const Scene *sc, Ray r, int depth, u32 *rng)
+Vec3 trace_ray(const Scene *sc, Ray r, int depth, u32 *rng, RayStats *stats)
 {
     if (depth <= 0)
         return v3(0.f, 0.f, 0.f);
 
     HitRecord rec;
-    if (!scene_hit(sc, r, 1e-4f, FLT_MAX, &rec))
+    if (!scene_hit(sc, r, 1e-4f, FLT_MAX, &rec, stats))
     {
         float t = .5f * (r.dir.y + 1.f);
         return v3_add(v3_scale(sc->bg_bottom, 1.f - t), v3_scale(sc->bg_top, t));
@@ -106,7 +111,7 @@ Vec3 trace_ray(const Scene *sc, Ray r, int depth, u32 *rng)
     Vec3 view_dir = v3_neg(r.dir);
 
     if (mat->type == MAT_DIFFUSE)
-        return eval_direct_lighting(sc, &rec, mat, view_dir, rng);
+        return eval_direct_lighting(sc, &rec, mat, view_dir, rng, stats);
 
     if (mat->type == MAT_METAL) {
         Vec3 reflected = v3_reflect(r.dir, rec.normal);
@@ -117,7 +122,7 @@ Vec3 trace_ray(const Scene *sc, Ray r, int depth, u32 *rng)
             return v3(0.f, 0.f, 0.f);
 
         Ray scat = ray(v3_add(rec.p, v3_scale(rec.normal, 1e-4f)), reflected);
-        return v3_mul(mat->albedo, trace_ray(sc, scat, depth - 1, rng));
+        return v3_mul(mat->albedo, trace_ray(sc, scat, depth - 1, rng, stats));
     }
 
     // MAT_DIELECTRIC (Glass: Snell's law + Schlick Fresnel + Total Internal Reflection)
@@ -132,21 +137,21 @@ Vec3 trace_ray(const Scene *sc, Ray r, int depth, u32 *rng)
     Ray refl_ray = ray(v3_add(rec.p, v3_scale(rec.normal, 1e-4f)), refl_dir);
 
     if (cannot_refract)
-        return v3_mul(mat->albedo, trace_ray(sc, refl_ray, depth - 1, rng));
+        return v3_mul(mat->albedo, trace_ray(sc, refl_ray, depth - 1, rng, stats));
 
     Vec3 refr_dir = v3_norm(v3_refract(r.dir, rec.normal, eta));
     Ray refr_ray = ray(v3_sub(rec.p, v3_scale(rec.normal, 1e-4f)), refr_dir);
 
     // Split reflection & refraction on early bounces for crisp glass; Russian roulette deeper down
     if (depth > sc->max_depth - 2) {
-        Vec3 c_refl = trace_ray(sc, refl_ray, depth - 1, rng);
-        Vec3 c_refr = trace_ray(sc, refr_ray, depth - 1, rng);
+        Vec3 c_refl = trace_ray(sc, refl_ray, depth - 1, rng, stats);
+        Vec3 c_refr = trace_ray(sc, refr_ray, depth - 1, rng, stats);
         Vec3 combined = v3_add(v3_scale(c_refl, kr), v3_scale(c_refr, 1.f - kr));
         return v3_mul(mat->albedo, combined);
     } else {
         if (rng_float(rng) < kr)
-            return v3_mul(mat->albedo, trace_ray(sc, refl_ray, depth - 1, rng));
+            return v3_mul(mat->albedo, trace_ray(sc, refl_ray, depth - 1, rng, stats));
         else
-            return v3_mul(mat->albedo, trace_ray(sc, refr_ray, depth - 1, rng));
+            return v3_mul(mat->albedo, trace_ray(sc, refr_ray, depth - 1, rng, stats));
     }
 }

@@ -11,7 +11,7 @@ typedef struct hit_record {
     Vec3 p, normal;
     float t, u, v;
     int mat_id;
-    bool front_face;
+    bool front_face, is_caustic_receiver;
 } HitRecord;
 
 static inline Ray ray(Vec3 origin, Vec3 dir)
