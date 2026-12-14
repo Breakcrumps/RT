@@ -122,7 +122,7 @@ int main2()
         .mat_id = 3
     };
 
-    Camera cam = camera_create(
+    Camera cam = camera(
         v3(0.f, 2.2f, 4.2f),
         v3(0.f, .7f, -.5f),
         v3(0.f, 1.f, 0.f),
@@ -163,7 +163,7 @@ int main2()
     double dt = omp_get_wtime() - t0;
     printf("Rendered %dx%d @ %d spp in %.3f ms\n", width, height, spp, dt * 1000.);
 
-    if (!save_image_f32_png_rgb(fb, "step2_test.png", width, height, 3, 2.2f)) {
+    if (!save_image_f32_png_rgb(fb, "output/step2_test.png", width, height, 3, 2.2f)) {
         fprintf(stderr, "Failed to save step2_test.png\n");
         free(fb);
         return 1;

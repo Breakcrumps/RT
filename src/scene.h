@@ -2,6 +2,7 @@
 #define SCENE_H
 
 #include "caustics.h"
+#include "macros.h"
 #include "vec.h"
 #include "camera.h"
 #include "primitives.h"
@@ -76,7 +77,33 @@ typedef struct scene {
     CausticMap caustics;
 } Scene;
 
+typedef struct scene_params {
+    int width, height;
+    int spp;
+    int max_depth;
+    int shadow_samples;
+    SampleMode sample_mode;
+    Vec3 cam_from, cam_at, cam_up;
+    float cam_fov;
+    Vec3 bg_bottom, bg_top;
+} SceneParams;
+
 void scene_init(Scene *sc);
+void scene_fill(Scene *sc, const SceneParams *d);
+static inline void scene_fill_defaults(Scene *sc)
+{
+    SceneParams params = {
+        .width = 800, .height = 600,
+        .spp = 16, .max_depth = 8,
+        .shadow_samples = 4, .sample_mode = SAMPLE_HAMMERSLEY,
+        .bg_bottom = v3(1.f, 1.f, 1.f), .bg_top = v3(.45f, .68f, 1.f),
+        .cam_from = v3(0.f, 2.f, 5.f),
+        .cam_at = v3(0.f, .5f, 0.f),
+        .cam_up = v3(0.f, 1.f, 0.f),
+        .cam_fov = 45.f
+    };
+    scene_fill(sc, &params);
+}
 void scene_free(Scene *sc);
 bool scene_load_config(Scene *sc, const char *path);
 

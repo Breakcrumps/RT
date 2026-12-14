@@ -36,7 +36,7 @@ int main1()
     double dt = omp_get_wtime() - t0;
     printf("Rendered in %.3f ms (threads: %d)\n", dt * 1000., omp_get_max_threads());
 
-    if (!save_image_f32_png_rgb(fb, "step1_grad.png", width, height, 3, 2.2f)) {
+    if (!save_image_f32_png_rgb(fb, "output/step1_grad.png", width, height, 3, 2.2f)) {
         fprintf(stderr, "Failed to write output.png\n");
         free(fb);
         return 1;

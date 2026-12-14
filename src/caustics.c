@@ -124,7 +124,63 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
 {
     if (!cm || !cm->data || cm->target_quad_idx < 0 || cm->target_quad_idx >= sc->quad_count)
         return;
-    if (sc->mesh_bvh.node_count == 0 || sc->light_count == 0 || photon_count == 0)
+    if (sc->light_count == 0 || photon_count == 0)
+        return;
+
+    AABB target_box = {
+        .min = v3(FLT_MAX, FLT_MAX, FLT_MAX),
+        .max = v3(-FLT_MAX, -FLT_MAX, -FLT_MAX)
+    };
+    bool has_glass = false;
+
+    if (
+        sc->mesh_bvh.node_count > 0 && sc->mesh_mat_id >= 0 &&
+        sc->materials[sc->mesh_mat_id].type == MAT_DIELECTRIC
+    )
+    {
+        target_box.min = v3_min(target_box.min, sc->mesh_bvh.root_bounds.min);
+        target_box.max = v3_max(target_box.max, sc->mesh_bvh.root_bounds.max);
+        has_glass = true;
+    }
+
+    for (int i = 0; i < sc->sphere_count; i++) {
+        if (sc->materials[sc->spheres[i].mat_id].type == MAT_DIELECTRIC) {
+            Vec3 r_vec = v3(sc->spheres[i].radius, sc->spheres[i].radius, sc->spheres[i].radius);
+            target_box.min = v3_min(target_box.min, v3_sub(sc->spheres[i].center, r_vec));
+            target_box.max = v3_max(target_box.max, v3_add(sc->spheres[i].center, r_vec));
+            has_glass = true;
+        }
+    }
+
+    for (int i = 0; i < sc->box_count; i++) {
+        if (sc->materials[sc->boxes[i].mat_id].type == MAT_DIELECTRIC) {
+            target_box.min = v3_min(target_box.min, sc->boxes[i].min);
+            target_box.max = v3_max(target_box.max, sc->boxes[i].max);
+            has_glass = true;
+        }
+    }
+
+    for (int i = 0; i < sc->tri_count; i++) {
+        if (sc->materials[sc->tris[i].mat_id].type == MAT_DIELECTRIC) {
+            target_box.min = v3_min(target_box.min, v3_min(sc->tris[i].v0, v3_min(sc->tris[i].v1, sc->tris[i].v2)));
+            target_box.max = v3_max(target_box.max, v3_max(sc->tris[i].v0, v3_max(sc->tris[i].v1, sc->tris[i].v2)));
+            has_glass = true;
+        }
+    }
+
+    for (int i = 0; i < sc->quad_count; i++) {
+        if (!sc->quads[i].unbounded && sc->materials[sc->quads[i].mat_id].type == MAT_DIELECTRIC) {
+            Vec3 p0 = sc->quads[i].q;
+            Vec3 p1 = v3_add(p0, sc->quads[i].u_vec);
+            Vec3 p2 = v3_add(p0, sc->quads[i].v_vec);
+            Vec3 p3 = v3_add(p1, sc->quads[i].v_vec);
+            target_box.min = v3_min(target_box.min, v3_min(p0, v3_min(p1, v3_min(p2, p3))));
+            target_box.max = v3_max(target_box.max, v3_max(p0, v3_max(p1, v3_max(p2, p3))));
+            has_glass = true;
+        }
+    }
+
+    if (!has_glass)
         return;
 
     double t0 = omp_get_wtime();
@@ -136,7 +192,6 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
     if (cell_area <= 1e-9f)
         return;
 
-    AABB target_box = sc->mesh_bvh.root_bounds;
     // Немного расширил целевой AABB, чтобы захватить скользящие лучи по краям
     Vec3 pad = v3(.05f, .05f, .05f);
     target_box.min = v3_sub(target_box.min, pad);

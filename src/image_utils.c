@@ -79,7 +79,7 @@ float *load_image_f32_rgb(const char *filename, int *w, int *h, float gamma)
 {
     int channels = 0;
     stbi_uc *raw_data = stbi_load(filename, w, h, &channels, 3);
-    if (channels != 3 || raw_data == NULL || w <= 0 || h<= 0)
+    if (channels != 3 || raw_data == NULL || *w <= 0 || *h <= 0)
     {
         if (raw_data)
             STBI_FREE(raw_data);

@@ -1,5 +1,6 @@
 #include "scene.h"
 #include "bvh.h"
+#include "camera.h"
 #include "caustics.h"
 #include "obj_loader.h"
 #include "ray.h"
@@ -19,22 +20,29 @@
 void scene_init(Scene *sc)
 {
     memset(sc, 0, sizeof(*sc));
-    sc->width = 800;
-    sc->height = 600;
-    sc->spp = 16;
-    sc->max_depth = 8;
-    sc->shadow_samples = 4;
-    sc->sample_mode = SAMPLE_HAMMERSLEY;
-    sc->bg_bottom = v3(1.f, 1.f, 1.f);
-    sc->bg_top = v3(.45f, .68f, 1.f);
-    sc->camera = camera_create(
-        v3(0, 2, 5),
-        v3(0, .5f, 0),
-        v3(0, 1, 0),
-        45.f, 4.f / 3.f
-    );
     sc->mesh_mat_id = -1;
     sc->caustics.target_quad_idx = -1;
+}
+
+void scene_fill(Scene *sc, const SceneParams *p)
+{
+    if (!p)
+        return;
+    sc->width = p->width > 0 ? p->width : 800;
+    sc->height = p->height > 0 ? p->height : 600;
+    sc->spp = p->spp > 0 ? p->spp : 16;
+    sc->max_depth = p->max_depth > 0 ? p->max_depth : 8;
+    sc->shadow_samples = p->shadow_samples > 0 ? p->shadow_samples : 4;
+    sc->sample_mode = p->sample_mode;
+
+    bool has_bg = v3_len_sq(p->bg_bottom) > 0.f || v3_len_sq(p->bg_top) > 0.f;
+    sc->bg_bottom = has_bg ? p->bg_bottom : v3(1.f, 1.f, 1.f);
+    sc->bg_top = has_bg ? p->bg_top : v3(.45f, .68f, 1.f);
+
+    sc->camera = camera(
+        p->cam_from, p->cam_at, p->cam_up,
+        p->cam_fov, (float)sc->width / sc->height
+    );
 }
 
 void scene_free(Scene *sc)
@@ -99,7 +107,7 @@ void scene_add_box(Scene *sc, Box b)
 
 bool scene_hit(const Scene *sc, Ray r, float t_min, float t_max, HitRecord *rec, RayStats *stats)
 {
-    HitRecord temp;
+    HitRecord temp = {0};
     bool hit_anything = false;
     float closest = t_max;
 
@@ -145,7 +153,7 @@ bool scene_hit(const Scene *sc, Ray r, float t_min, float t_max, HitRecord *rec,
 // Early-exit shadow ray check (ignores glass/dielectrics so light passes through glass)
 bool scene_hit_any(const Scene *sc, Ray r, float t_min, float t_max, RayStats *stats)
 {
-    HitRecord temp;
+    HitRecord temp = {0};
     for (int i = 0; i < sc->sphere_count; i++) {
         if (hit_sphere(&sc->spheres[i], r, t_min, t_max, &temp))
             return true;
@@ -162,11 +170,12 @@ bool scene_hit_any(const Scene *sc, Ray r, float t_min, float t_max, RayStats *s
         if (hit_box(&sc->boxes[i], r, t_min, t_max, &temp))
             return true;
     }
-    if (sc->mesh_bvh.node_count > 0 && sc->mesh_mat_id >= 0) {
-        // if (sc->materials[sc->mesh_mat_id].type != MAT_DIELECTRIC) {
-            if (bvh_hit_any(&sc->mesh_bvh, r, t_min, t_max, stats))
-                return true;
-    }
+    if (
+        sc->mesh_bvh.node_count > 0 && sc->mesh_mat_id >= 0
+        && bvh_hit_any(&sc->mesh_bvh, r, t_min, t_max, stats)
+    )
+        return true;
+
     return false;
 }
 
@@ -178,6 +187,12 @@ bool scene_load_config(Scene *sc, const char *path)
 
     Vec3 cam_from = v3(0, 2, 5), cam_at = v3(0, .5f, 0), cam_up = v3(0, 1, 0);
     float cam_fov = 45.f;
+
+    u32 caustic_photons = 400000;
+    int caustic_blur = 3;
+
+    scene_init(sc);
+    scene_fill_defaults(sc);
 
     char line[512];
     while (fgets(line, sizeof(line), f)) {
@@ -191,9 +206,9 @@ bool scene_load_config(Scene *sc, const char *path)
         if (sscanf_s(p, "%63s", key) != 1)
             continue;
 
-        if (!strcmp(key, "res")) {
-            sscanf_s(p + 3, "%d%d", &sc->width, &sc->height);
-        } else if (!strcmp(key, "spp")) {
+        // if (!strcmp(key, "res")) {
+        //     sscanf_s(p + 3, "%d%d", &sc->width, &sc->height);
+        if (!strcmp(key, "spp")) {
             sscanf_s(p + 3, "%d", &sc->spp);
         } else if (!strcmp(key, "depth")) {
             sscanf_s(p + 5, "%d", &sc->max_depth);
@@ -284,13 +299,22 @@ bool scene_load_config(Scene *sc, const char *path)
                 if (scene_load_obj_mesh(sc, obj_path, pos, scale, mat_id, smooth != 0))
                     sc->mesh_mat_id = mat_id;
             }
+        } else if (!strcmp(key, "caustics")) {
+            int quad_idx = 0, res = 512;
+            if (sscanf_s(p + 8, "%d%d%u%d", &quad_idx, &res, &caustic_photons, &caustic_blur) >= 2)
+            {
+                caustics_free(&sc->caustics);
+                caustics_init(&sc->caustics, res, res, quad_idx);
+            }
         }
     }
 
     fclose(f);
     if (sc->mesh_tri_count > 0)
         bvh_build(&sc->mesh_bvh, sc->mesh_tris, sc->mesh_tri_count);
-    sc->camera = camera_create(
+    if (sc->caustics.data)
+        caustics_build(&sc->caustics, sc, caustic_photons, caustic_blur);
+    sc->camera = camera(
         cam_from, cam_at, cam_up, 
         cam_fov, (float)sc->width / sc->height
     );

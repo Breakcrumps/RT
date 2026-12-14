@@ -17,12 +17,9 @@
 static void build_default_scene(Scene *sc)
 {
     scene_init(sc);
-    sc->width = 800;
-    sc->height = 600;
-    sc->spp = 32;
-    sc->max_depth = 8;
+    scene_fill_defaults(sc);
 
-    sc->camera = camera_create(
+    sc->camera = camera(
         v3(0.f, 1.8f, 4.2f),
         v3(0.f, .65f, -.2f),
         v3(0.f, 1.f, 0.f),
@@ -66,24 +63,26 @@ static void build_default_scene(Scene *sc)
         sc,
         (Sphere){ .center = v3(1.2f, .65f, -1.1f), .radius = .65f, .mat_id = mat_gold }
     );
+    scene_add_sphere(
+        sc,
+        (Sphere){ .center = v3(0.f, .65f, 1.f), .radius = .65f, .mat_id = mat_glass }
+    );
 
     // Glass OBJ mesh in center
     if (scene_load_obj_mesh(
-        sc, "model.obj", v3(0.f, 0.f, .2f),
+        sc, "model.obj", v3(1.f, 0.f, .5f),
         1.4f, mat_glass, true
     ))
     {
         sc->mesh_mat_id = mat_glass;
         bvh_build(&sc->mesh_bvh, sc->mesh_tris, sc->mesh_tri_count);
-        caustics_init(&sc->caustics, 512, 512, 0);
-        caustics_build(&sc->caustics, sc, 400000, 3);
     }
 
     // Lights
     scene_add_light(
         sc,
         (Light){
-            .type = LIGHT_POINT, .pos_or_dir = v3(-2.5f, 4.f, 2.5f),
+            .type = LIGHT_POINT, .pos_or_dir = v3(0.f, 5.f, 1.5f),
             .color = v3(1.f, .96f, .90f), .intensity = 14.f, .radius = .25f
         }
     );
@@ -94,6 +93,9 @@ static void build_default_scene(Scene *sc)
             .color = v3(.75f, .85f, 1.f), .intensity = 1.1f
         }
     );
+
+    caustics_init(&sc->caustics, 512, 512, 0);
+    caustics_build(&sc->caustics, sc, 800000, 3);
 }
 
 int main5(int argc, char **argv)
@@ -101,6 +103,7 @@ int main5(int argc, char **argv)
     Scene sc;
     if (argc >= 2) {
         scene_init(&sc);
+        scene_fill_defaults(&sc);
         if (!scene_load_config(&sc, argv[1])) {
             fprintf(stderr, "Failed to load config: %s\n", argv[1]);
             return 1;
@@ -109,7 +112,7 @@ int main5(int argc, char **argv)
         build_default_scene(&sc);
     }
 
-    const char *out_path = argc >= 3 ? argv[2] : "step5_caustics.png";
+    const char *out_path = argc >= 3 ? argv[2] : "output/step5_caustics.png";
 
     float *fb = calloc((size_t)sc.width * sc.height * 3, sizeof(float));
     if (!fb) {

@@ -18,7 +18,7 @@ typedef struct camera {
     Vec3 u, v, w;
 } Camera;
 
-Camera camera_create(Vec3 lookfrom, Vec3 lookat, Vec3 vup, float vfov_deg, float aspect);
+Camera camera(Vec3 lookfrom, Vec3 lookat, Vec3 vup, float vfov_deg, float aspect);
 struct ray camera_get_ray(
     const Camera *cam, int px, int py, int width, int height,
     int sample_idx, int spp, SampleMode mode, u32 *rng_state

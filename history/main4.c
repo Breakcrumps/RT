@@ -16,12 +16,10 @@
 static void build_default_scene(Scene *sc)
 {
     scene_init(sc);
-    sc->width = 800;
-    sc->height = 600;
-    sc->spp = 32;
+    scene_fill_defaults(sc);
     sc->max_depth = 8;
 
-    sc->camera = camera_create(
+    sc->camera = camera(
         v3(0.f, 1.8f, 4.2f),
         v3(0.f, .65f, -.2f),
         v3(0.f, 1.f, 0.f),
@@ -94,6 +92,7 @@ int main4(int argc, char **argv)
     Scene sc;
     if (argc >= 2) {
         scene_init(&sc);
+        scene_fill_defaults(&sc);
         if (!scene_load_config(&sc, argv[1])) {
             fprintf(stderr, "Failed to load config: %s\n", argv[1]);
             return 1;
@@ -102,7 +101,7 @@ int main4(int argc, char **argv)
         build_default_scene(&sc);
     }
 
-    const char *out_path = (argc >= 3) ? argv[2] : "step4_bvh_mesh.png";
+    const char *out_path = (argc >= 3) ? argv[2] : "output/step4_bvh_mesh.png";
 
     float *fb = calloc((size_t)sc.width * sc.height * 3, sizeof(float));
     if (!fb) {

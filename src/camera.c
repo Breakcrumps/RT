@@ -13,7 +13,7 @@ static inline float radical_inverse_vdc(u32 bits)
     return bits * 2.3283064365386963e-10f;
 }
 
-Camera camera_create(Vec3 lookfrom, Vec3 lookat, Vec3 vup, float vfov_deg, float aspect)
+Camera camera(Vec3 lookfrom, Vec3 lookat, Vec3 vup, float vfov_deg, float aspect)
 {
     float theta = vfov_deg * ((float)M_PI / 180.f);
     float half_h = tanf(theta * .5f);
