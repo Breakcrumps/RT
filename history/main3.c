@@ -12,9 +12,6 @@
 
 static void build_default_scene(Scene *sc)
 {
-    scene_init(sc);
-    scene_fill_defaults(sc);
-
     sc->camera = camera(
         v3(0.f, 1.8f, 4.5f),
         v3(0.f, .65f, -.3f),
@@ -87,10 +84,8 @@ static void build_default_scene(Scene *sc)
 
 int main3(int argc, char **argv)
 {
-    Scene sc;
+    Scene sc = scene_default();
     if (argc >= 2) {
-        scene_init(&sc);
-        scene_fill_defaults(&sc);
         if (!scene_load_config(&sc, argv[1])) {
             fprintf(stderr, "Failed to load config: %s\n", argv[1]);
             return 1;
@@ -111,9 +106,9 @@ int main3(int argc, char **argv)
     double t0 = omp_get_wtime();
 
     #pragma omp parallel for schedule(dynamic, 1)
-    for (int y = 0; y < sc.height; ++y) {
+    for (int y = 0; y < sc.height; y++) {
         u32 rng = (u32)(y * 9781 + 17) | 1u;
-        for (int x = 0; x < sc.width; ++x) {
+        for (int x = 0; x < sc.width; x++) {
             Vec3 acc = v3(0.f, 0.f, 0.f);
             RayStats _;
             for (int s = 0; s < sc.spp; s++) {

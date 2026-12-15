@@ -61,24 +61,17 @@ static inline Vec3 tri_centroid(const Triangle *t)
 static inline float aabb_intersect(const AABB *b, Ray r, float t_min, float t_max)
 {
     float t0 = t_min, t1 = t_max;
-    for (int a = 0; a < 3; ++a) {
+    for (int a = 0; a < 3; a++) {
         float invD = r.inv_dir.v[a];
         float orig = r.origin.v[a];
         float s0 = (b->min.v[a] - orig) * invD;
         float s1 = (b->max.v[a] - orig) * invD;
-        if (invD < 0.f) {
-            float tmp = s0;
-            s0 = s1;
-            s1 = tmp;
-        }
-        if (s0 > t0)
-            t0 = s0;
-        if (s1 < t1)
-            t1 = s1;
-        if (t1 < t0)
-            return FLT_MAX;
+        float tmin_a = fminf(s0, s1);
+        float tmax_a = fmaxf(s0, s1);
+        t0 = fmaxf(t0, tmin_a);
+        t1 = fminf(t1, tmax_a);
     }
-    return t0;
+    return t1 >= t0 ? t0 : FLT_MAX;
 }
 
 typedef struct bin {
@@ -107,7 +100,6 @@ static u32 build_recursive(
     if (count <= LEAF_MAX_TRIS) {
         bvh->nodes[node_idx].first_tri = start;
         bvh->nodes[node_idx].tri_count = count;
-        bvh->nodes[node_idx].right_child = 0;
         return node_idx;
     }
 
@@ -117,7 +109,7 @@ static u32 build_recursive(
     float parent_area = aabb_area(node_box);
 
     if (parent_area > 1e-9f) {
-        for (int axis = 0; axis < 3; ++axis) {
+        for (int axis = 0; axis < 3; axis++) {
             float c_min = cent_box.min.v[axis];
             float c_max = cent_box.max.v[axis];
             float extent = c_max - c_min;
@@ -125,7 +117,7 @@ static u32 build_recursive(
                 continue;
 
             Bin bins[SAH_BINS];
-            for (int b = 0; b < SAH_BINS; ++b) {
+            for (int b = 0; b < SAH_BINS; b++) {
                 bins[b].bounds = aabb_empty();
                 bins[b].count = 0;
             }
@@ -182,7 +174,6 @@ static u32 build_recursive(
     if (best_axis == -1 || best_cost >= count) {
         bvh->nodes[node_idx].first_tri = start;
         bvh->nodes[node_idx].tri_count = count;
-        bvh->nodes[node_idx].right_child = 0;
         return node_idx;
     }
 
@@ -207,7 +198,6 @@ static u32 build_recursive(
     }
 
     bvh->nodes[node_idx].tri_count = 0;
-    bvh->nodes[node_idx].first_tri = 0;
     build_recursive(bvh, tri_indices, all_bounds, all_centroids, start, mid);
     u32 right_idx = build_recursive(bvh, tri_indices, all_bounds, all_centroids, mid, end);
     bvh->nodes[node_idx].right_child = right_idx;

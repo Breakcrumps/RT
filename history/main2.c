@@ -139,11 +139,11 @@ int main2()
     double t0 = omp_get_wtime();
 
     #pragma omp parallel for schedule(dynamic, 1)
-    for (int y = 0; y < height; ++y) {
+    for (int y = 0; y < height; y++) {
         // Unique per-row PRNG seed (never 0 for xorshift32)
         u32 rng = (u32)(y * 9781 + 1) | 1u;
 
-        for (int x = 0; x < width; ++x) {
+        for (int x = 0; x < width; x++) {
             Vec3 acc = v3(0.f, 0.f, 0.f);
 
             for (int s = 0; s < spp; s++) {

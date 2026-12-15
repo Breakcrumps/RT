@@ -16,9 +16,6 @@
 
 static void build_default_scene(Scene *sc)
 {
-    scene_init(sc);
-    scene_fill_defaults(sc);
-
     sc->camera = camera(
         v3(0.f, 1.8f, 4.2f),
         v3(0.f, .65f, -.2f),
@@ -100,10 +97,8 @@ static void build_default_scene(Scene *sc)
 
 int main5(int argc, char **argv)
 {
-    Scene sc;
+    Scene sc = scene_default();
     if (argc >= 2) {
-        scene_init(&sc);
-        scene_fill_defaults(&sc);
         if (!scene_load_config(&sc, argv[1])) {
             fprintf(stderr, "Failed to load config: %s\n", argv[1]);
             return 1;

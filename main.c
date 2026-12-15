@@ -56,14 +56,13 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    Scene sc;
+    Scene sc = scene_default();
     if (!scene_load_config(&sc, argv[1])) {
         fprintf(stderr, "Failed to load config: %s\n", argv[1]);
         scene_free(&sc);
         return 1;
     }
-    sc.width = width;
-    sc.height = height;
+    scene_update_cam(&sc, width, height);
     sc.spp = spp;
 
     const char *out_path = argc >= 3 ? argv[2] : "output/output.png";

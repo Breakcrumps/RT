@@ -2,6 +2,7 @@
 spp 32
 depth 8
 sampler hammersley
+shadow_samples 2
 
 cam 0.0 1.85 3.6  0.0 0.55 0.15  0.0 1.0 0.0  42.0
 

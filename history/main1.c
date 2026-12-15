@@ -18,8 +18,8 @@ int main1()
     double t0 = omp_get_wtime();
 
     #pragma omp parallel for schedule(dynamic, 1)
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
             // y = 0 в image_utils.c соответствует низу картинки
             float u = (x + .5f) / width;
             float v = (y + .5f) / height;

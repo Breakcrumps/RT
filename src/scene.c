@@ -17,34 +17,6 @@
         } \
     } while (0)
 
-void scene_init(Scene *sc)
-{
-    memset(sc, 0, sizeof(*sc));
-    sc->mesh_mat_id = -1;
-    sc->caustics.target_quad_idx = -1;
-}
-
-void scene_fill(Scene *sc, const SceneParams *p)
-{
-    if (!p)
-        return;
-    sc->width = p->width > 0 ? p->width : 800;
-    sc->height = p->height > 0 ? p->height : 600;
-    sc->spp = p->spp > 0 ? p->spp : 16;
-    sc->max_depth = p->max_depth > 0 ? p->max_depth : 8;
-    sc->shadow_samples = p->shadow_samples > 0 ? p->shadow_samples : 4;
-    sc->sample_mode = p->sample_mode;
-
-    bool has_bg = v3_len_sq(p->bg_bottom) > 0.f || v3_len_sq(p->bg_top) > 0.f;
-    sc->bg_bottom = has_bg ? p->bg_bottom : v3(1.f, 1.f, 1.f);
-    sc->bg_top = has_bg ? p->bg_top : v3(.45f, .68f, 1.f);
-
-    sc->camera = camera(
-        p->cam_from, p->cam_at, p->cam_up,
-        p->cam_fov, (float)sc->width / sc->height
-    );
-}
-
 void scene_free(Scene *sc)
 {
     free(sc->materials);
@@ -191,9 +163,6 @@ bool scene_load_config(Scene *sc, const char *path)
     u32 caustic_photons = 400000;
     int caustic_blur = 3;
 
-    scene_init(sc);
-    scene_fill_defaults(sc);
-
     char line[512];
     while (fgets(line, sizeof(line), f)) {
         char *p = line;
@@ -209,9 +178,9 @@ bool scene_load_config(Scene *sc, const char *path)
         // if (!strcmp(key, "res")) {
         //     sscanf_s(p + 3, "%d%d", &sc->width, &sc->height);
         if (!strcmp(key, "spp")) {
-            sscanf_s(p + 3, "%d", &sc->spp);
+            sc->spp = strtol(p + 3, NULL, 10);
         } else if (!strcmp(key, "depth")) {
-            sscanf_s(p + 5, "%d", &sc->max_depth);
+            sc->max_depth = strtol(p + 5, NULL, 10);
         } else if (!strcmp(key, "sampler")) {
             char mode[32];
             if (sscanf_s(p + 7, "%31s", mode) == 1) {
@@ -306,12 +275,19 @@ bool scene_load_config(Scene *sc, const char *path)
                 caustics_free(&sc->caustics);
                 caustics_init(&sc->caustics, res, res, quad_idx);
             }
+        } else if (!strcmp(key, "shadow_samples")) {
+            sc->shadow_samples = strtol(p + 14, NULL, 10);
         }
     }
 
     fclose(f);
     if (sc->mesh_tri_count > 0)
+    {
         bvh_build(&sc->mesh_bvh, sc->mesh_tris, sc->mesh_tri_count);
+        free(sc->mesh_tris);
+        sc->mesh_tris = NULL;
+        sc->mesh_tri_count = sc->mesh_tri_cap = 0;
+    }
     if (sc->caustics.data)
         caustics_build(&sc->caustics, sc, caustic_photons, caustic_blur);
     sc->camera = camera(

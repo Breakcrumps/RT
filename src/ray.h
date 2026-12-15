@@ -1,6 +1,7 @@
 #ifndef RAY_H
 #define RAY_H
 
+#include "macros.h"
 #include "vec.h"
 
 typedef struct ray {
@@ -14,7 +15,7 @@ typedef struct hit_record {
     bool front_face, is_caustic_receiver;
 } HitRecord;
 
-static inline Ray ray(Vec3 origin, Vec3 dir)
+static inline ALWAYS_INLINE Ray ray(Vec3 origin, Vec3 dir)
 {
     return (Ray){
         .origin = origin,

@@ -15,8 +15,6 @@
 
 static void build_default_scene(Scene *sc)
 {
-    scene_init(sc);
-    scene_fill_defaults(sc);
     sc->max_depth = 8;
 
     sc->camera = camera(
@@ -89,10 +87,8 @@ static void build_default_scene(Scene *sc)
 
 int main4(int argc, char **argv)
 {
-    Scene sc;
+    Scene sc = scene_default();
     if (argc >= 2) {
-        scene_init(&sc);
-        scene_fill_defaults(&sc);
         if (!scene_load_config(&sc, argv[1])) {
             fprintf(stderr, "Failed to load config: %s\n", argv[1]);
             return 1;

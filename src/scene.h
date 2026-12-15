@@ -88,22 +88,82 @@ typedef struct scene_params {
     Vec3 bg_bottom, bg_top;
 } SceneParams;
 
-void scene_init(Scene *sc);
-void scene_fill(Scene *sc, const SceneParams *d);
-static inline void scene_fill_defaults(Scene *sc)
+static inline ALWAYS_INLINE SceneParams scene_params(
+    int width, int height,
+    int spp,
+    int max_depth,
+    int shadow_samples,
+    SampleMode sample_mode,
+    Vec3 cam_from, Vec3 cam_at, Vec3 cam_up,
+    float cam_fov,
+    Vec3 bg_bottom, Vec3 bg_top
+)
 {
-    SceneParams params = {
-        .width = 800, .height = 600,
-        .spp = 16, .max_depth = 8,
-        .shadow_samples = 4, .sample_mode = SAMPLE_HAMMERSLEY,
-        .bg_bottom = v3(1.f, 1.f, 1.f), .bg_top = v3(.45f, .68f, 1.f),
-        .cam_from = v3(0.f, 2.f, 5.f),
-        .cam_at = v3(0.f, .5f, 0.f),
-        .cam_up = v3(0.f, 1.f, 0.f),
-        .cam_fov = 45.f
+    return (SceneParams){
+        .width = width, .height = height,
+        .spp = spp,
+        .max_depth = max_depth,
+        .shadow_samples = shadow_samples,
+        .sample_mode = sample_mode,
+        .cam_from = cam_from, .cam_at = cam_at, .cam_up = cam_up,
+        .cam_fov = cam_fov,
+        .bg_bottom = bg_bottom, .bg_top = bg_top
     };
-    scene_fill(sc, &params);
 }
+static inline ALWAYS_INLINE SceneParams scene_params_default()
+{
+    return scene_params(
+        800, 600, 16, 8, 4, SAMPLE_HAMMERSLEY,
+        v3(0.f, 2.f, 5.f), v3(0.f, .5f, 0.f),
+        v3(0.f, 1.f, 0.f),45.f,
+        v3(1.f, 1.f, 1.f), v3(.45f, .68f, 1.f)
+    );
+}
+
+static inline ALWAYS_INLINE Scene scene(SceneParams params)
+{
+    return (Scene){
+        .width = params.width, .height = params.height,
+        .spp = params.spp,
+        .max_depth = params.max_depth,
+        .shadow_samples = params.shadow_samples,
+        .sample_mode = params.sample_mode,
+
+        .bg_bottom = params.bg_bottom,
+        .bg_top = params.bg_top,
+
+        .camera = camera(
+            params.cam_from, params.cam_at, params.cam_up,
+            params.cam_fov, (float)params.width / params.height
+        ),
+
+        .mesh_mat_id = -1, .caustics.target_quad_idx = -1
+    };
+}
+
+static inline ALWAYS_INLINE Scene scene_default()
+{
+    return scene(scene_params_default());
+}
+
+static inline ALWAYS_INLINE void scene_update_cam(Scene *scene, int width, int height)
+{
+    scene->width = width;
+    scene->height = height;
+
+    float aspect = (float)width / height;
+    float half_w = aspect * v3_len(scene->camera.vertical) * .5f;
+
+    scene->camera.horizontal = v3_scale(scene->camera.u, 2.f * half_w);
+    scene->camera.lower_left = v3_sub(
+        v3_sub(
+            v3_sub(scene->camera.origin, v3_scale(scene->camera.horizontal, .5f)),
+            v3_scale(scene->camera.vertical, .5f)
+        ),
+        scene->camera.w
+    );
+}
+
 void scene_free(Scene *sc);
 bool scene_load_config(Scene *sc, const char *path);
 
