@@ -96,7 +96,7 @@ int main(int argc, char **argv)
             acc = v3_scale(acc, 1.f / sc.spp);
 
             size_t idx = ((size_t)y * sc.width + x) * 3;
-            fb[idx + 0] = acc.r;
+            fb[idx] = acc.r;
             fb[idx + 1] = acc.g;
             fb[idx + 2] = acc.b;
         }

@@ -36,7 +36,7 @@ static Vec3 eval_direct_lighting(
 )
 {
     Vec3 total = v3(0.f, 0.f, 0.f);
-    Vec3 shadow_orig = v3_add(rec->p, v3_scale(rec->normal, 1e-4f));
+    Vec3 shadow_orig = v3_add(rec->p, v3_scale(rec->geom_normal, 1e-4f));
 
     for (int i = 0; i < sc->light_count; i++) {
         const Light *lt = &sc->lights[i];
@@ -63,7 +63,7 @@ static Vec3 eval_direct_lighting(
                 attenuation = 1.f / (1.f + .09f * max_dist + .032f * dist_sq);
             }
 
-            float ndotl = v3_dot(rec->normal, l_dir);
+            float ndotl = v3_dot(rec->shading_normal, l_dir);
             if (ndotl <= 0.f)
                 continue;
 
@@ -74,7 +74,7 @@ static Vec3 eval_direct_lighting(
             // Lambert diffuse + normalized Blinn-Phong specular
             Vec3 diff = v3_scale(mat->albedo, 1.f / (float)M_PI);
             Vec3 half_vec = v3_norm(v3_add(l_dir, view_dir));
-            float ndoth = fmaxf(0.f, v3_dot(rec->normal, half_vec));
+            float ndoth = fmaxf(0.f, v3_dot(rec->shading_normal, half_vec));
             float spec_norm = (mat->shininess + 8.f) / (8.f * (float)M_PI);
             float spec_val = mat->ks * spec_norm * powf(ndoth, mat->shininess);
 
@@ -83,7 +83,7 @@ static Vec3 eval_direct_lighting(
             light_acc = v3_add(light_acc, v3_mul(brdf, radiance));
         }
 
-        total = v3_add(total, v3_scale(light_acc, 1.f / (float)samples));
+        total = v3_add(total, v3_scale(light_acc, 1.f / samples));
     }
 
     // Subtle ambient fill so unlit shadow sides are not pitch black
@@ -114,33 +114,33 @@ Vec3 trace_ray(const Scene *sc, Ray r, int depth, u32 *rng, RayStats *stats)
         return eval_direct_lighting(sc, &rec, mat, view_dir, rng, stats);
 
     if (mat->type == MAT_METAL) {
-        Vec3 reflected = v3_reflect(r.dir, rec.normal);
+        Vec3 reflected = v3_reflect(r.dir, rec.shading_normal);
         if (mat->fuzz > 0.f)
             reflected = v3_add(reflected, v3_scale(random_in_unit_sphere(rng), mat->fuzz));
         reflected = v3_norm(reflected);
-        if (v3_dot(reflected, rec.normal) <= 0.f)
+        if (v3_dot(reflected, rec.geom_normal) <= 0.f)
             return v3(0.f, 0.f, 0.f);
 
-        Ray scat = ray(v3_add(rec.p, v3_scale(rec.normal, 1e-4f)), reflected);
+        Ray scat = ray(v3_add(rec.p, v3_scale(rec.geom_normal, 1e-4f)), reflected);
         return v3_mul(mat->albedo, trace_ray(sc, scat, depth - 1, rng, stats));
     }
 
     // MAT_DIELECTRIC (Glass: Snell's law + Schlick Fresnel + Total Internal Reflection)
     float eta = rec.front_face ? (1.f / mat->ior) : mat->ior;
-    float cos_theta = fminf(v3_dot(v3_neg(r.dir), rec.normal), 1.f);
+    float cos_theta = fminf(v3_dot(v3_neg(r.dir), rec.shading_normal), 1.f);
     float sin_theta = sqrtf(fmaxf(0.f, 1.f - cos_theta * cos_theta));
 
     bool cannot_refract = (eta * sin_theta) > 1.f;
     float kr = cannot_refract ? 1.f : schlick_fresnel(cos_theta, mat->ior);
 
-    Vec3 refl_dir = v3_norm(v3_reflect(r.dir, rec.normal));
-    Ray refl_ray = ray(v3_add(rec.p, v3_scale(rec.normal, 1e-4f)), refl_dir);
+    Vec3 refl_dir = v3_norm(v3_reflect(r.dir, rec.shading_normal));
+    Ray refl_ray = ray(v3_add(rec.p, v3_scale(rec.geom_normal, 1e-4f)), refl_dir);
 
     if (cannot_refract)
         return v3_mul(mat->albedo, trace_ray(sc, refl_ray, depth - 1, rng, stats));
 
-    Vec3 refr_dir = v3_norm(v3_refract(r.dir, rec.normal, eta));
-    Ray refr_ray = ray(v3_sub(rec.p, v3_scale(rec.normal, 1e-4f)), refr_dir);
+    Vec3 refr_dir = v3_norm(v3_refract(r.dir, rec.shading_normal, eta));
+    Ray refr_ray = ray(v3_sub(rec.p, v3_scale(rec.geom_normal, 1e-4f)), refr_dir);
 
     // Split reflection & refraction on early bounces for crisp glass; Russian roulette deeper down
     if (depth > sc->max_depth - 2) {

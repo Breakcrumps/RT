@@ -12,11 +12,6 @@ typedef struct aabb {
     Vec3 min, max;
 } AABB;
 
-// typedef struct bvh_node {
-//     AABB bounds;
-//     u32 right_child;
-//     u32 first_tri, tri_count;
-// } BVHNode;
 typedef struct bvh_node {
     AABB bounds;
     union {

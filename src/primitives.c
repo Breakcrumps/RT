@@ -39,7 +39,7 @@ bool hit_sphere(const Sphere *s, Ray r, float t_min, float t_max, HitRecord *rec
     rec->t = root;
     rec->p = ray_at(r, root);
     Vec3 outward = v3_scale(v3_sub(rec->p, s->center), 1.f / s->radius);
-    hit_set_normal(rec, r, outward);
+    hit_set_normal(rec, r, outward, outward);
 
     float theta = acosf(fmaxf(-1.f, fminf(1.f, -outward.y)));
     float phi = atan2f(-outward.z, outward.x) + (float)M_PI;
@@ -76,51 +76,8 @@ bool hit_quad(const Quad *q, Ray r, float t_min, float t_max, HitRecord *rec)
 
     rec->t = t;
     rec->p = p;
-    hit_set_normal(rec, r, q->normal);
+    hit_set_normal(rec, r, q->normal, q->normal);
     rec->mat_id = q->mat_id;
-    return true;
-}
-
-bool hit_triangle(const Triangle *tri, Ray r, float t_min, float t_max, HitRecord *rec)
-{
-    Vec3 e1 = v3_sub(tri->v1, tri->v0);
-    Vec3 e2 = v3_sub(tri->v2, tri->v0);
-    Vec3 pvec = v3_cross(r.dir, e2);
-    float det = v3_dot(e1, pvec);
-
-    if (fabsf(det) < 1e-8f)
-        return false;
-    float inv_det = 1.f / det;
-
-    Vec3 tvec = v3_sub(r.origin, tri->v0);
-    float u = v3_dot(tvec, pvec) * inv_det;
-    if (u < 0.f || u > 1.f)
-        return false;
-
-    Vec3 qvec = v3_cross(tvec, e1);
-    float v = v3_dot(r.dir, qvec) * inv_det;
-    if (v < 0.f || u + v > 1.f)
-        return false;
-
-    float t = v3_dot(e2, qvec) * inv_det;
-    if (t < t_min || t > t_max)
-        return false;
-
-    float w = 1.f - u - v;
-    rec->t = t;
-    rec->p = ray_at(r, t);
-    rec->u = w * tri->uv0.x + u * tri->uv1.x + v * tri->uv2.x;
-    rec->v = w * tri->uv0.y + u * tri->uv1.y + v * tri->uv2.y;
-
-    Vec3 outward = tri->has_vertex_normals
-        ? v3_norm(v3_add(
-            v3_scale(tri->n0, w),
-            v3_add(v3_scale(tri->n1, u), v3_scale(tri->n2, v))
-        ))
-        : v3_norm(v3_cross(e1, e2));
-
-    hit_set_normal(rec, r, outward);
-    rec->mat_id = tri->mat_id;
     return true;
 }
 
@@ -163,12 +120,56 @@ bool hit_box(const Box *b, Ray r, float t_min, float t_max, HitRecord *rec)
 
     Vec3 outward = v3(0.f, 0.f, 0.f);
     outward.v[hit_axis] = hit_max_slab ? 1.f : -1.f;
-    hit_set_normal(rec, r, outward);
+    hit_set_normal(rec, r, outward, outward);
 
     int u_axis = (hit_axis + 1) % 3;
     int v_axis = (hit_axis + 2) % 3;
     rec->u = (rec->p.v[u_axis] - b->min.v[u_axis]) / (b->max.v[u_axis] - b->min.v[u_axis]);
     rec->v = (rec->p.v[v_axis] - b->min.v[v_axis]) / (b->max.v[v_axis] - b->min.v[v_axis]);
     rec->mat_id = b->mat_id;
+    return true;
+}
+
+bool hit_triangle(const Triangle *tri, Ray r, float t_min, float t_max, HitRecord *rec)
+{
+    Vec3 e1 = v3_sub(tri->v1, tri->v0);
+    Vec3 e2 = v3_sub(tri->v2, tri->v0);
+    Vec3 pvec = v3_cross(r.dir, e2);
+    float det = v3_dot(e1, pvec);
+
+    if (fabsf(det) < 1e-8f)
+        return false;
+    float inv_det = 1.f / det;
+
+    Vec3 tvec = v3_sub(r.origin, tri->v0);
+    float u = v3_dot(tvec, pvec) * inv_det;
+    if (u < 0.f || u > 1.f)
+        return false;
+
+    Vec3 qvec = v3_cross(tvec, e1);
+    float v = v3_dot(r.dir, qvec) * inv_det;
+    if (v < 0.f || u + v > 1.f)
+        return false;
+
+    float t = v3_dot(e2, qvec) * inv_det;
+    if (t < t_min || t > t_max)
+        return false;
+
+    float w = 1.f - u - v;
+    rec->t = t;
+    rec->p = ray_at(r, t);
+    rec->u = w * tri->uv0.x + u * tri->uv1.x + v * tri->uv2.x;
+    rec->v = w * tri->uv0.y + u * tri->uv1.y + v * tri->uv2.y;
+
+    Vec3 geom_outward = v3_norm(v3_cross(e1, e2));
+    Vec3 shading_outward = tri->has_vertex_normals
+        ? v3_norm(v3_add(
+            v3_scale(tri->n0, w),
+            v3_add(v3_scale(tri->n1, u), v3_scale(tri->n2, v))
+        ))
+        : geom_outward;
+
+    hit_set_normal(rec, r, geom_outward, shading_outward);
+    rec->mat_id = tri->mat_id;
     return true;
 }

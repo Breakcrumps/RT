@@ -63,7 +63,7 @@ static Vec3 trace_debug(const TestScene *sc, Ray r)
 {
     HitRecord rec;
     if (scene_hit(sc, r, 1e-4f, FLT_MAX, &rec)) {
-        Vec3 n_col = v3_scale(v3_add(rec.normal, v3(1.f, 1.f, 1.f)), .5f);
+        Vec3 n_col = v3_scale(v3_add(rec.shading_normal, v3(1.f, 1.f, 1.f)), .5f);
 
         int cx = floorf(rec.u * 8.f);
         int cy = floorf(rec.v * 8.f);

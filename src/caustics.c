@@ -240,7 +240,7 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
                     if (mat->type == MAT_DIELECTRIC) {
                         passed_glass = true;
                         float eta = rec.front_face ? (1.f / mat->ior) : mat->ior;
-                        float cos_theta = fminf(v3_dot(v3_neg(r.dir), rec.normal), 1.f);
+                        float cos_theta = fminf(v3_dot(v3_neg(r.dir), rec.shading_normal), 1.f);
                         float sin_theta = sqrtf(fmaxf(0.f, 1.f - cos_theta * cos_theta));
                         bool cannot_refract = (eta * sin_theta) > 1.f;
                         float kr = cannot_refract ? 1.f : schlick_fresnel(cos_theta, mat->ior);
@@ -248,17 +248,17 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
                         flux = v3_mul(flux, mat->albedo);
 
                         if (cannot_refract || rng_float(&rng) < kr) {
-                            Vec3 refl = v3_norm(v3_reflect(r.dir, rec.normal));
-                            r = ray(v3_add(rec.p, v3_scale(rec.normal, 1e-4f)), refl);
+                            Vec3 refl = v3_norm(v3_reflect(r.dir, rec.shading_normal));
+                            r = ray(v3_add(rec.p, v3_scale(rec.shading_normal, 1e-4f)), refl);
                         } else {
-                            Vec3 refr = v3_norm(v3_refract(r.dir, rec.normal, eta));
-                            r = ray(v3_sub(rec.p, v3_scale(rec.normal, 1e-4f)), refr);
+                            Vec3 refr = v3_norm(v3_refract(r.dir, rec.shading_normal, eta));
+                            r = ray(v3_sub(rec.p, v3_scale(rec.shading_normal, 1e-4f)), refr);
                         }
                     } else if (mat->type == MAT_METAL) {
                         passed_glass = true;
-                        Vec3 refl = v3_norm(v3_reflect(r.dir, rec.normal));
+                        Vec3 refl = v3_norm(v3_reflect(r.dir, rec.shading_normal));
                         flux = v3_mul(flux, mat->albedo);
-                        r = ray(v3_add(rec.p, v3_scale(rec.normal, 1e-4f)), refl);
+                        r = ray(v3_add(rec.p, v3_scale(rec.shading_normal, 1e-4f)), refl);
                     } else {
                         // Попали в диффузную поверхность: если это целевая плоскость после стекла — пишем в карту.
                         if (passed_glass) {
