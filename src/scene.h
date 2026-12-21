@@ -34,7 +34,9 @@ typedef enum {
 
 typedef struct light {
     LightType type;
-    Vec3 pos_or_dir; // Position for POINT, direction TO light (normalized) for DIRECTIONAL
+    union {
+        Vec3 pos, dir;
+    };
     Vec3 color;
     float intensity;
     float radius; // > 0 enables soft shadow multi-sampling

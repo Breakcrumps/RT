@@ -79,14 +79,14 @@ static void build_default_scene(Scene *sc)
     scene_add_light(
         sc,
         (Light){
-            .type = LIGHT_POINT, .pos_or_dir = v3(0.f, 5.f, 1.5f),
+            .type = LIGHT_POINT, .pos = v3(0.f, 5.f, 1.5f),
             .color = v3(1.f, .96f, .90f), .intensity = 14.f, .radius = .25f
         }
     );
     scene_add_light(
         sc,
         (Light){
-            .type = LIGHT_DIRECTIONAL, .pos_or_dir = v3(.6f, 1.f, .4f),
+            .type = LIGHT_DIRECTIONAL, .dir = v3(.6f, 1.f, .4f),
             .color = v3(.75f, .85f, 1.f), .intensity = 1.1f
         }
     );

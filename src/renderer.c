@@ -52,10 +52,10 @@ static Vec3 eval_direct_lighting(
             float attenuation = 1.f;
 
             if (lt->type == LIGHT_DIRECTIONAL) {
-                l_dir = lt->pos_or_dir;
+                l_dir = lt->dir;
                 max_dist = FLT_MAX;
             } else {
-                Vec3 target = lt->pos_or_dir;
+                Vec3 target = lt->pos;
                 if (lt->radius > 0.f) {
                     target = v3_add(target, v3_scale(random_in_unit_sphere(rng), lt->radius));
                 }

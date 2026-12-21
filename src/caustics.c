@@ -205,7 +205,7 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
 
         Vec3 base_power;
         if (lt->type == LIGHT_POINT) {
-            float omega = estimate_solid_angle(target_box, lt->pos_or_dir);
+            float omega = estimate_solid_angle(target_box, lt->pos);
             base_power = v3_scale(lt->color, lt->intensity * omega / (float)photon_count);
         } else {
             base_power = v3_scale(lt->color, lt->intensity * proj_area / (float)photon_count);
@@ -220,11 +220,11 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
                 Vec3 aim = sample_aabb_point(target_box, &rng);
                 Ray r;
                 if (lt->type == LIGHT_POINT) {
-                    Vec3 dir = v3_norm(v3_sub(aim, lt->pos_or_dir));
-                    r = ray(lt->pos_or_dir, dir);
+                    Vec3 dir = v3_norm(v3_sub(aim, lt->pos));
+                    r = ray(lt->pos, dir);
                 } else {
-                    Vec3 orig = v3_add(aim, v3_scale(lt->pos_or_dir, 10.f));
-                    r = ray(orig, v3_neg(lt->pos_or_dir));
+                    Vec3 orig = v3_add(aim, v3_scale(lt->dir, 10.f));
+                    r = ray(orig, v3_neg(lt->dir));
                 }
 
                 Vec3 flux = base_power;

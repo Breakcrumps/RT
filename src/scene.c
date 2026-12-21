@@ -41,7 +41,7 @@ int scene_add_material(Scene *sc, Material m)
 int scene_add_light(Scene *sc, Light l)
 {
     if (l.type == LIGHT_DIRECTIONAL)
-        l.pos_or_dir = v3_norm(l.pos_or_dir);
+        l.dir = v3_norm(l.dir);
     GROW_ARRAY(sc->lights, sc->light_count, sc->light_cap, Light);
     sc->lights[sc->light_count] = l;
     return sc->light_count++;
@@ -218,7 +218,7 @@ bool scene_load_config(Scene *sc, const char *path)
             Light l = { .type = LIGHT_DIRECTIONAL };
             sscanf_s(
                 p + 9, "%f%f%f%f%f%f%f",
-                &l.pos_or_dir.x, &l.pos_or_dir.y, &l.pos_or_dir.z,
+                &l.dir.x, &l.dir.y, &l.dir.z,
                 &l.color.r, &l.color.g, &l.color.b, &l.intensity
             );
             scene_add_light(sc, l);
@@ -226,7 +226,7 @@ bool scene_load_config(Scene *sc, const char *path)
             Light l = { .type = LIGHT_POINT };
             sscanf_s(
                 p + 11, "%f%f%f%f%f%f%f%f",
-                &l.pos_or_dir.x, &l.pos_or_dir.y, &l.pos_or_dir.z,
+                &l.pos.x, &l.pos.y, &l.pos.z,
                 &l.color.r, &l.color.g, &l.color.b, &l.intensity, &l.radius
             );
             scene_add_light(sc, l);
