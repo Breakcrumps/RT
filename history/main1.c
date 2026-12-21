@@ -27,7 +27,7 @@ int main1()
             Vec3 col = v3(u, v, .25f);
 
             size_t idx = ((size_t)y * width + x) * 3;
-            fb[idx + 0] = col.r;
+            fb[idx] = col.r;
             fb[idx + 1] = col.g;
             fb[idx + 2] = col.b;
         }

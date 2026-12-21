@@ -91,9 +91,8 @@ static inline ALWAYS_INLINE Vec3 v3_reflect(Vec3 v, Vec3 n)
     return v3_sub(v, v3_scale(n, 2.f * v3_dot(v, n)));
 }
 
-static inline Vec3 v3_refract(Vec3 uv, Vec3 n, float eta)
+static inline Vec3 v3_refract(Vec3 uv, Vec3 n, float eta, float cos_theta)
 {
-    float cos_theta = fminf(v3_dot(v3_neg(uv), n), 1.f);
     Vec3 r_perp = v3_scale(v3_add(uv, v3_scale(n, cos_theta)), eta);
     Vec3 r_par  = v3_scale(n, -sqrtf(fabsf(1.f - v3_len_sq(r_perp))));
     return v3_add(r_perp, r_par);

@@ -87,7 +87,7 @@ static void blur_caustic_map(CausticMap *cm, int radius)
             }
             size_t didx = ((size_t)y * w + x) * 3;
             float inv_w = w_sum > 0.f ? 1.f / w_sum : 0.f;
-            tmp[didx + 0] = acc.r * inv_w;
+            tmp[didx] = acc.r * inv_w;
             tmp[didx + 1] = acc.g * inv_w;
             tmp[didx + 2] = acc.b * inv_w;
         }
@@ -111,7 +111,7 @@ static void blur_caustic_map(CausticMap *cm, int radius)
             }
             size_t didx = ((size_t)y * w + x) * 3;
             float inv_w = w_sum > 0.f ? 1.f / w_sum : 0.f;
-            cm->data[didx + 0] = acc.r * inv_w;
+            cm->data[didx] = acc.r * inv_w;
             cm->data[didx + 1] = acc.g * inv_w;
             cm->data[didx + 2] = acc.b * inv_w;
         }
@@ -243,15 +243,15 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
                         float cos_theta = fminf(v3_dot(v3_neg(r.dir), rec.shading_normal), 1.f);
                         float sin_theta = sqrtf(fmaxf(0.f, 1.f - cos_theta * cos_theta));
                         bool cannot_refract = (eta * sin_theta) > 1.f;
-                        float kr = cannot_refract ? 1.f : schlick_fresnel(cos_theta, mat->ior);
+                        float reflect_chance = cannot_refract ? 1.f : schlick_fresnel(cos_theta, mat->ior);
 
                         flux = v3_mul(flux, mat->albedo);
 
-                        if (cannot_refract || rng_float(&rng) < kr) {
+                        if (cannot_refract || rng_float(&rng) < reflect_chance) {
                             Vec3 refl = v3_norm(v3_reflect(r.dir, rec.shading_normal));
                             r = ray(v3_add(rec.p, v3_scale(rec.shading_normal, 1e-4f)), refl);
                         } else {
-                            Vec3 refr = v3_norm(v3_refract(r.dir, rec.shading_normal, eta));
+                            Vec3 refr = v3_norm(v3_refract(r.dir, rec.shading_normal, eta, cos_theta));
                             r = ray(v3_sub(rec.p, v3_scale(rec.shading_normal, 1e-4f)), refr);
                         }
                     } else if (mat->type == MAT_METAL) {
@@ -263,10 +263,13 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
                         // Попали в диффузную поверхность: если это целевая плоскость после стекла — пишем в карту.
                         if (passed_glass) {
                             HitRecord qrec;
-                            if (hit_quad(floor_quad, r, 1e-4f, rec.t + 1e-3f, &qrec) &&
-                                fabsf(qrec.t - rec.t) < 2e-3f) {
-                                int px = (int)(qrec.u * cm->width);
-                                int py = (int)(qrec.v * cm->height);
+                            if (
+                                hit_quad(floor_quad, r, 1e-4f, rec.t + 1e-3f, &qrec)
+                                && fabsf(qrec.t - rec.t) < 2e-3f
+                            )
+                            {
+                                int px = qrec.u * cm->width;
+                                int py = qrec.v * cm->height;
                                 if (px >= 0 && px < cm->width && py >= 0 && py < cm->height) {
                                     // Перевод потока в освещённость (Flux / CellArea) / PI
                                     float scale = 1.f / (cell_area * (float)M_PI);

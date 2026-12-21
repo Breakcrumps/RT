@@ -18,8 +18,8 @@ typedef struct quad {
     Vec3 normal;
     Vec3 w; // normal / dot(normal, normal) for planar projection
     float d; // dot(normal, q)
-    bool unbounded;
     int mat_id;
+    bool unbounded;
 } Quad;
 
 typedef struct triangle {

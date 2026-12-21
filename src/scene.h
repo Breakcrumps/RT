@@ -22,7 +22,7 @@ typedef struct material {
     MaterialType type;
     Vec3 albedo;
     float fuzz; // Metal roughness [0, 1]
-    float ior; // Dielectric index of refraction (e.g., 1.5 for glass)
+    float ior; // Refraction
     float shininess; // Blinn-Phong exponent for diffuse/glossy highlights
     float ks; // Blinn-Phong specular weight [0, 1]
 } Material;
@@ -71,6 +71,7 @@ typedef struct scene {
 
     Triangle *mesh_tris;
     u32 mesh_tri_count, mesh_tri_cap;
+
     BVH mesh_bvh;
     int mesh_mat_id;
 

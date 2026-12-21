@@ -154,7 +154,7 @@ int main2()
             acc = v3_scale(acc, 1.f / spp);
 
             size_t idx = ((size_t)y * width + x) * 3;
-            fb[idx + 0] = acc.r;
+            fb[idx] = acc.r;
             fb[idx + 1] = acc.g;
             fb[idx + 2] = acc.b;
         }

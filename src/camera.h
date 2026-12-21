@@ -1,6 +1,7 @@
 #ifndef CAMERA_H
 #define CAMERA_H
 
+#include "macros.h"
 #include "vec.h"
 #include "type_aliases.h"
 
@@ -33,7 +34,7 @@ static inline u32 rng_next(u32 *state)
     return *state = x;
 }
 
-static inline float rng_float(u32 *state)
+static inline ALWAYS_INLINE float rng_float(u32 *state)
 {
     return (rng_next(state) >> 8) * (1.f / 16777216.f);
 }

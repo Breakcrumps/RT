@@ -106,7 +106,7 @@ int main(int argc, char **argv)
     }
 
     double dt = omp_get_wtime() - t0;
-    double px_count = (double)sc.width * sc.height;
+    double px_count = sc.width * sc.height;
 
     printf("Rendered %dx%d @ %d spp in %.3f s\n", sc.width, sc.height, sc.spp, dt);
     printf(

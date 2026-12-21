@@ -137,7 +137,6 @@ static u32 build_recursive(
             // Префиксные и суффиксные площади и счётчики для SAH_BINS - 1 плоскостей разреза
             float left_area[SAH_BINS - 1], right_area[SAH_BINS - 1];
             u32 left_count[SAH_BINS - 1], right_count[SAH_BINS - 1];
-
             AABB l_box = aabb_empty();
             u32 l_sum = 0;
             for (int i = 0; i < SAH_BINS - 1; i++) {
@@ -146,17 +145,16 @@ static u32 build_recursive(
                 left_count[i] = l_sum;
                 left_area[i] = aabb_area(l_box);
             }
-
             AABB r_box = aabb_empty();
             u32 r_sum = 0;
-            for (int i = SAH_BINS - 1; i > 0; --i) {
+            for (int i = SAH_BINS - 1; i > 0; i--) {
                 r_sum += bins[i].count;
                 r_box = aabb_grow_box(r_box, bins[i].bounds);
                 right_count[i - 1] = r_sum;
                 right_area[i - 1] = aabb_area(r_box);
             }
 
-            float bin_width = extent / (float)SAH_BINS;
+            float bin_width = extent / SAH_BINS;
             for (int i = 0; i < SAH_BINS - 1; i++) {
                 if (!left_count[i] || !right_count[i])
                     continue;
@@ -193,9 +191,8 @@ static u32 build_recursive(
     }
 
     u32 mid = i;
-    if (mid == start || mid == end) {
+    if (mid == start || mid == end)
         mid = start + (count >> 1);
-    }
 
     bvh->nodes[node_idx].tri_count = 0;
     build_recursive(bvh, tri_indices, all_bounds, all_centroids, start, mid);

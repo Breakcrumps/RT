@@ -3,16 +3,6 @@
 #include "ray.h"
 #include <math.h>
 
-static inline float radical_inverse_vdc(u32 bits)
-{
-    bits = (bits << 16u) | (bits >> 16u);
-    bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
-    bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
-    bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
-    bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
-    return bits * 2.3283064365386963e-10f;
-}
-
 Camera camera(Vec3 lookfrom, Vec3 lookat, Vec3 vup, float vfov_deg, float aspect)
 {
     float theta = vfov_deg * ((float)M_PI / 180.f);
@@ -35,6 +25,16 @@ Camera camera(Vec3 lookfrom, Vec3 lookat, Vec3 vup, float vfov_deg, float aspect
         cam.w
     );
     return cam;
+}
+
+static inline float radical_inverse_vdc(u32 bits)
+{
+    bits = (bits << 16u) | (bits >> 16u);
+    bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
+    bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
+    bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
+    bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
+    return bits * 2.3283064365386963e-10f;
 }
 
 Ray camera_get_ray(
@@ -64,8 +64,7 @@ Ray camera_get_ray(
         }
     }
 
-    float s = (px + dx) / width;
-    float t = (py + dy) / height;
+    float s = (px + dx) / width, t = (py + dy) / height;
 
     Vec3 target = v3_add(
         cam->lower_left,

@@ -127,7 +127,10 @@ bool scene_hit_any(const Scene *sc, Ray r, float t_min, float t_max, RayStats *s
 {
     HitRecord temp = {0};
     for (int i = 0; i < sc->sphere_count; i++) {
-        if (hit_sphere(&sc->spheres[i], r, t_min, t_max, &temp))
+        if (
+            hit_sphere(&sc->spheres[i], r, t_min, t_max, &temp)
+            && sc->materials[sc->spheres->mat_id].type != MAT_DIELECTRIC
+        )
             return true;
     }
     for (int i = 0; i < sc->quad_count; i++) {
@@ -145,6 +148,7 @@ bool scene_hit_any(const Scene *sc, Ray r, float t_min, float t_max, RayStats *s
     if (
         sc->mesh_bvh.node_count > 0 && sc->mesh_mat_id >= 0
         && bvh_hit_any(&sc->mesh_bvh, r, t_min, t_max, stats)
+        && sc->materials[sc->mesh_mat_id].type != MAT_DIELECTRIC
     )
         return true;
 

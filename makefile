@@ -1,6 +1,7 @@
 CC := gcc
 STD := -std=c23
-WARN := -Wall
+# WARN := -Wall
+WARN :=
 INCS := -Isrc -Iexternal
 OMP := -fopenmp
 OPT := -O3 -march=native -ffast-math -flto=auto -s
