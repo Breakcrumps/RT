@@ -179,7 +179,7 @@ void scene_add_mesh_triangle(Scene *sc, Triangle t);
 void scene_add_box(Scene *sc, Box b);
 
 bool scene_hit(const Scene *sc, struct ray r, float t_min, float t_max, struct hit_record *rec, struct ray_stats *stats);
-bool scene_hit_any(const Scene *sc, struct ray r, float t_min, float t_max, struct ray_stats *stats);
+Vec3 scene_shadow_tint(const Scene *sc, struct ray r, float t_min, float t_max, struct ray_stats *stats);
 
 static inline ALWAYS_INLINE void scene_build_bvh(Scene *sc)
 {

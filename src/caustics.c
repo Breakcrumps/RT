@@ -136,8 +136,7 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
     if (
         sc->mesh_bvh.node_count > 0 && sc->mesh_mat_id >= 0 &&
         sc->materials[sc->mesh_mat_id].type == MAT_DIELECTRIC
-    )
-    {
+    ) {
         target_box.min = v3_min(target_box.min, sc->mesh_bvh.root_bounds.min);
         target_box.max = v3_max(target_box.max, sc->mesh_bvh.root_bounds.max);
         has_glass = true;

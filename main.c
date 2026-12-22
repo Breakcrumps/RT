@@ -46,8 +46,7 @@ int main(int argc, char **argv)
         || !readl(&width, argv[3])
         || !readl(&height, argv[4])
         || !readl(&spp, argv[5])
-    )
-    {
+    ) {
         fprintf(
             stderr,
             "Usage:\n -- 1.%s <scene_file> [output.png] <width> <height> <spp>\n -- 2. %s history\n",

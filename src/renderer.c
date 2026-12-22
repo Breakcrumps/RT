@@ -71,7 +71,8 @@ static Vec3 eval_direct_lighting(
                 continue;
 
             Ray shadow_ray = ray(shadow_orig, l_dir);
-            if (scene_hit_any(sc, shadow_ray, 1e-4f, max_dist - 1e-3f, stats))
+            Vec3 shadow_color = scene_shadow_tint(sc, shadow_ray, 1e-4f, max_dist - 1e-3f, stats);
+            if (shadow_color.x <= 0.f && shadow_color.y <= 0.f && shadow_color.z <= 0.f)
                 continue;
 
             // Lambert diffuse + normalized Blinn-Phong specular
@@ -81,6 +82,7 @@ static Vec3 eval_direct_lighting(
 
             Vec3 brdf = v3_add(diff, v3(spec_val, spec_val, spec_val));
             Vec3 radiance = v3_scale(light_pow, attenuation * ndotl);
+            radiance = v3_mul(radiance, shadow_color);
             light_acc = v3_add(light_acc, v3_mul(brdf, radiance));
         }
 
@@ -102,8 +104,7 @@ Vec3 trace_ray(const Scene *sc, Ray r, int depth, u32 *rng, RayStats *stats)
         return v3(0.f, 0.f, 0.f);
 
     HitRecord rec;
-    if (!scene_hit(sc, r, 1e-4f, FLT_MAX, &rec, stats))
-    {
+    if (!scene_hit(sc, r, 1e-4f, FLT_MAX, &rec, stats)) {
         float t = .5f * (r.dir.y + 1.f);
         return v3_add(v3_scale(sc->bg_bottom, 1.f - t), v3_scale(sc->bg_top, t));
     }

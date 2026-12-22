@@ -260,8 +260,7 @@ bool bvh_hit(const BVH *bvh, Ray r, float t_min, float t_max, HitRecord *rec, Ra
     float closest = t_max;
     HitRecord temp;
 
-    while (stack_ptr > 0)
-    {
+    while (stack_ptr > 0) {
         u32 idx = stack[--stack_ptr];
         const BVHNode *node = &bvh->nodes[idx];
 

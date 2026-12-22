@@ -4,6 +4,7 @@
 #include "caustics.h"
 #include "obj_loader.h"
 #include "ray.h"
+#include "vec.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -123,37 +124,56 @@ bool scene_hit(const Scene *sc, Ray r, float t_min, float t_max, HitRecord *rec,
 }
 
 // Early-exit shadow ray check (ignores glass/dielectrics so light passes through glass)
-bool scene_hit_any(const Scene *sc, Ray r, float t_min, float t_max, RayStats *stats)
+Vec3 scene_shadow_tint(const Scene *sc, Ray r, float t_min, float t_max, RayStats *stats)
 {
+    Vec3 tint = v3(1.f, 1.f, 1.f);
     HitRecord temp = {0};
+
     for (int i = 0; i < sc->sphere_count; i++) {
-        if (
-            hit_sphere(&sc->spheres[i], r, t_min, t_max, &temp)
-            && sc->materials[sc->spheres->mat_id].type != MAT_DIELECTRIC
-        )
-            return true;
+        if (hit_sphere(&sc->spheres[i], r, t_min, t_max, &temp)) {
+            const Material *m = &sc->materials[sc->spheres[i].mat_id];
+            if (m->type != MAT_DIELECTRIC)
+                return v3(0.f, 0.f, 0.f);
+            tint = v3_mul(tint, m->albedo);
+        }
     }
     for (int i = 0; i < sc->quad_count; i++) {
-        if (hit_quad(&sc->quads[i], r, t_min, t_max, &temp))
-            return true;
+        if (hit_quad(&sc->quads[i], r, t_min, t_max, &temp)) {
+            const Material *m = &sc->materials[sc->quads[i].mat_id];
+            if (m->type != MAT_DIELECTRIC)
+                return v3(0.f, 0.f, 0.f);
+            tint = v3_mul(tint, m->albedo);
+        }
     }
     for (int i = 0; i < sc->tri_count; i++) {
-        if (hit_triangle(&sc->tris[i], r, t_min, t_max, &temp))
-            return true;
+        if (hit_triangle(&sc->tris[i], r, t_min, t_max, &temp)) {
+            const Material *m = &sc->materials[sc->tris[i].mat_id];
+            if (m->type != MAT_DIELECTRIC)
+                return v3(0.f, 0.f, 0.f);
+            tint = v3_mul(tint, m->albedo);
+        }
     }
     for (int i = 0; i < sc->box_count; i++) {
-        if (hit_box(&sc->boxes[i], r, t_min, t_max, &temp))
-            return true;
+        if (hit_box(&sc->boxes[i], r, t_min, t_max, &temp)) {
+            const Material *m = &sc->materials[sc->boxes[i].mat_id];
+            if (m->type != MAT_DIELECTRIC)
+                return v3(0.f, 0.f, 0.f);
+            tint = v3_mul(tint, m->albedo);
+        }
     }
     if (
         sc->mesh_bvh.node_count > 0 && sc->mesh_mat_id >= 0
         && bvh_hit_any(&sc->mesh_bvh, r, t_min, t_max, stats)
-        && sc->materials[sc->mesh_mat_id].type != MAT_DIELECTRIC
-    )
-        return true;
+    ) {
+        const Material *m = &sc->materials[sc->mesh_mat_id];
+        if (m->type != MAT_DIELECTRIC)
+            return v3(0.f, 0.f, 0.f);
+        tint = v3_mul(tint, m->albedo);
+    }
 
-    return false;
+    return tint;
 }
+
 
 bool scene_load_config(Scene *sc, const char *path)
 {
@@ -267,15 +287,13 @@ bool scene_load_config(Scene *sc, const char *path)
                 p + 4, "%255s%f%f%f%f%d%d",
                 obj_path, (unsigned)sizeof(obj_path),
                 &pos.x, &pos.y, &pos.z, &scale, &mat_id, &smooth) >= 6
-            )
-            {
+            ) {
                 if (scene_load_obj_mesh(sc, obj_path, pos, scale, mat_id, smooth != 0))
                     sc->mesh_mat_id = mat_id;
             }
         } else if (!strcmp(key, "caustics")) {
             int quad_idx = 0, res = 512;
-            if (sscanf_s(p + 8, "%d%d%u%d", &quad_idx, &res, &caustic_photons, &caustic_blur) >= 2)
-            {
+            if (sscanf_s(p + 8, "%d%d%u%d", &quad_idx, &res, &caustic_photons, &caustic_blur) >= 2) {
                 caustics_free(&sc->caustics);
                 caustics_init(&sc->caustics, res, res, quad_idx);
             }
@@ -285,8 +303,7 @@ bool scene_load_config(Scene *sc, const char *path)
     }
 
     fclose(f);
-    if (sc->mesh_tri_count > 0)
-    {
+    if (sc->mesh_tri_count > 0) {
         bvh_build(&sc->mesh_bvh, sc->mesh_tris, sc->mesh_tri_count);
         free(sc->mesh_tris);
         sc->mesh_tris = NULL;
