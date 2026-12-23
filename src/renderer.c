@@ -40,13 +40,13 @@ static Vec3 eval_direct_lighting(
     Vec3 diff = v3_scale(mat->albedo, 1.f / (f32)M_PI);
     f32 spec_norm = (mat->shininess + 8.f) / (8.f * (f32)M_PI);
 
-    for (int i = 0; i < sc->light_count; i++) {
+    for (s32 i = 0; i < sc->light_count; i++) {
         const Light *lt = &sc->lights[i];
-        int samples = (lt->type == LIGHT_POINT && lt->radius > 0.f) ? sc->shadow_samples : 1;
+        s32 samples = (lt->type == LIGHT_POINT && lt->radius > 0.f) ? sc->shadow_samples : 1;
         Vec3 light_acc = v3(0.f, 0.f, 0.f);
         Vec3 light_pow = v3_scale(lt->color, lt->intensity);
 
-        for (int s = 0; s < samples; s++) {
+        for (s32 s = 0; s < samples; s++) {
             Vec3 l_dir;
             f32 max_dist;
             f32 attenuation = 1.f;
@@ -98,7 +98,7 @@ static Vec3 eval_direct_lighting(
     return v3_add(total, ambient);
 }
 
-Vec3 trace_ray(const Scene *sc, Ray r, int depth, u32 *rng, RayStats *stats)
+Vec3 trace_ray(const Scene *sc, Ray r, s32 depth, u32 *rng, RayStats *stats)
 {
     if (depth <= 0)
         return v3(0.f, 0.f, 0.f);

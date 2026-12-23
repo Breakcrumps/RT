@@ -9,7 +9,7 @@
 #include <float.h>
 #include <omp.h>
 
-void caustics_init(CausticMap *cm, int width, int height, int target_quad_idx)
+void caustics_init(CausticMap *cm, s32 width, s32 height, s32 target_quad_idx)
 {
     memset(cm, 0, sizeof(*cm));
     cm->width = width;
@@ -55,13 +55,13 @@ static f32 estimate_solid_angle(AABB box, Vec3 light_pos)
     return 2.f * (f32)M_PI * (1.f - cos_theta);
 }
 
-static void blur_caustic_map(CausticMap *cm, int radius)
+static void blur_caustic_map(CausticMap *cm, s32 radius)
 {
     if (radius <= 0 || !cm->data)
         return;
 
-    int w = cm->width;
-    int h = cm->height;
+    s32 w = cm->width;
+    s32 h = cm->height;
     f32 *tmp = calloc((size_t)w * h * 3, sizeof(f32));
     if (!tmp)
         return;
@@ -70,12 +70,12 @@ static void blur_caustic_map(CausticMap *cm, int radius)
     f32 inv_2sigma2 = 1.f / (2.f * sigma * sigma);
 
     // Горизонтальный проход
-    for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
+    for (s32 y = 0; y < h; y++) {
+        for (s32 x = 0; x < w; x++) {
             Vec3 acc = v3(0.f, 0.f, 0.f);
             f32 w_sum = 0.f;
-            for (int dx = -radius; dx <= radius; dx++) {
-                int sx = x + dx;
+            for (s32 dx = -radius; dx <= radius; dx++) {
+                s32 sx = x + dx;
                 if (sx < 0 || sx >= w)
                     continue;
                 f32 weight = expf(-(dx * dx) * inv_2sigma2);
@@ -94,12 +94,12 @@ static void blur_caustic_map(CausticMap *cm, int radius)
     }
 
     // Вертикальный проход
-    for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
+    for (s32 y = 0; y < h; y++) {
+        for (s32 x = 0; x < w; x++) {
             Vec3 acc = v3(0.f, 0.f, 0.f);
             f32 w_sum = 0.f;
-            for (int dy = -radius; dy <= radius; dy++) {
-                int sy = y + dy;
+            for (s32 dy = -radius; dy <= radius; dy++) {
+                s32 sy = y + dy;
                 if (sy < 0 || sy >= h)
                     continue;
                 f32 weight = expf(-(dy * dy) * inv_2sigma2);
@@ -120,7 +120,7 @@ static void blur_caustic_map(CausticMap *cm, int radius)
     free(tmp);
 }
 
-void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_radius)
+void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, s32 blur_radius)
 {
     if (!cm || !cm->data || cm->target_quad_idx < 0 || cm->target_quad_idx >= sc->quad_count)
         return;
@@ -142,7 +142,7 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
         has_glass = true;
     }
 
-    for (int i = 0; i < sc->sphere_count; i++) {
+    for (s32 i = 0; i < sc->sphere_count; i++) {
         if (sc->materials[sc->spheres[i].mat_id].type == MAT_DIELECTRIC) {
             Vec3 r_vec = v3(sc->spheres[i].radius, sc->spheres[i].radius, sc->spheres[i].radius);
             target_box.min = v3_min(target_box.min, v3_sub(sc->spheres[i].center, r_vec));
@@ -151,7 +151,7 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
         }
     }
 
-    for (int i = 0; i < sc->box_count; i++) {
+    for (s32 i = 0; i < sc->box_count; i++) {
         if (sc->materials[sc->boxes[i].mat_id].type == MAT_DIELECTRIC) {
             target_box.min = v3_min(target_box.min, sc->boxes[i].min);
             target_box.max = v3_max(target_box.max, sc->boxes[i].max);
@@ -159,7 +159,7 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
         }
     }
 
-    for (int i = 0; i < sc->tri_count; i++) {
+    for (s32 i = 0; i < sc->tri_count; i++) {
         if (sc->materials[sc->tris[i].mat_id].type == MAT_DIELECTRIC) {
             target_box.min = v3_min(target_box.min, v3_min(sc->tris[i].v0, v3_min(sc->tris[i].v1, sc->tris[i].v2)));
             target_box.max = v3_max(target_box.max, v3_max(sc->tris[i].v0, v3_max(sc->tris[i].v1, sc->tris[i].v2)));
@@ -167,7 +167,7 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
         }
     }
 
-    for (int i = 0; i < sc->quad_count; i++) {
+    for (s32 i = 0; i < sc->quad_count; i++) {
         if (!sc->quads[i].unbounded && sc->materials[sc->quads[i].mat_id].type == MAT_DIELECTRIC) {
             Vec3 p0 = sc->quads[i].q;
             Vec3 p1 = v3_add(p0, sc->quads[i].u_vec);
@@ -199,7 +199,7 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
     Vec3 box_ext = v3_sub(target_box.max, target_box.min);
     f32 proj_area = fmaxf(box_ext.x * box_ext.z, .5f * (box_ext.x * box_ext.y + box_ext.y * box_ext.z));
 
-    for (int li = 0; li < sc->light_count; li++) {
+    for (s32 li = 0; li < sc->light_count; li++) {
         const Light *lt = &sc->lights[li];
 
         Vec3 base_power;
@@ -229,7 +229,7 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
                 Vec3 flux = base_power;
                 bool passed_glass = false;
 
-                for (int bounce = 0; bounce < sc->max_depth; bounce++) {
+                for (s32 bounce = 0; bounce < sc->max_depth; bounce++) {
                     HitRecord rec;
                     if (!scene_hit(sc, r, 1e-4f, FLT_MAX, &rec, NULL))
                         break;
@@ -267,8 +267,8 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
                                 && fabsf(qrec.t - rec.t) < 2e-3f
                             )
                             {
-                                int px = qrec.u * cm->width;
-                                int py = qrec.v * cm->height;
+                                s32 px = qrec.u * cm->width;
+                                s32 py = qrec.v * cm->height;
                                 if (px >= 0 && px < cm->width && py >= 0 && py < cm->height) {
                                     // Перевод потока в освещённость (Flux / CellArea) / PI
                                     f32 scale = 1.f / (cell_area * (f32)M_PI);
@@ -302,13 +302,13 @@ Vec3 caustics_sample(const CausticMap *cm, f32 u, f32 v)
 
     f32 fx = u * cm->width - .5f;
     f32 fy = v * cm->height - .5f;
-    int x0 = floorf(fx);
-    int y0 = floorf(fy);
+    s32 x0 = floorf(fx);
+    s32 y0 = floorf(fy);
     f32 tx = fx - x0;
     f32 ty = fy - y0;
 
-    int x1 = x0 + 1 < cm->width ? x0 + 1 : cm->width - 1;
-    int y1 = y0 + 1 < cm->height ? y0 + 1 : cm->height - 1;
+    s32 x1 = x0 + 1 < cm->width ? x0 + 1 : cm->width - 1;
+    s32 y1 = y0 + 1 < cm->height ? y0 + 1 : cm->height - 1;
     if (x0 < 0)
         x0 = 0;
     if (y0 < 0)

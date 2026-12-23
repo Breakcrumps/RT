@@ -38,8 +38,8 @@ static inline f32 radical_inverse_vdc(u32 bits)
 }
 
 Ray camera_get_ray(
-    const Camera *cam, int px, int py, int width, int height,
-    int sample_idx, int spp, SampleMode mode, u32 *rng_state
+    const Camera *cam, s32 px, s32 py, s32 width, s32 height,
+    s32 sample_idx, s32 spp, SampleMode mode, u32 *rng_state
 )
 {
     f32 dx = .5f, dy = .5f;
@@ -49,11 +49,11 @@ Ray camera_get_ray(
             dx = rng_f32(rng_state);
             dy = rng_f32(rng_state);
         } else if (mode == SAMPLE_REGULAR) {
-            int grid = sqrtf(spp);
+            s32 grid = sqrtf(spp);
             if (grid < 1)
                 grid = 1;
-            int gx = sample_idx % grid;
-            int gy = (sample_idx / grid) % grid;
+            s32 gx = sample_idx % grid;
+            s32 gy = (sample_idx / grid) % grid;
             dx = (gx + .5f) / grid;
             dy = (gy + .5f) / grid;
         } else if (mode == SAMPLE_HAMMERSLEY) {

@@ -32,14 +32,14 @@ void scene_free(Scene *sc)
     memset(sc, 0, sizeof(*sc));
 }
 
-int scene_add_material(Scene *sc, Material m)
+s32 scene_add_material(Scene *sc, Material m)
 {
     GROW_ARRAY(sc->materials, sc->mat_count, sc->mat_cap, Material);
     sc->materials[sc->mat_count] = m;
     return sc->mat_count++;
 }
 
-int scene_add_light(Scene *sc, Light l)
+s32 scene_add_light(Scene *sc, Light l)
 {
     if (l.type == LIGHT_DIRECTIONAL)
         l.dir = v3_norm(l.dir);
@@ -84,14 +84,14 @@ bool scene_hit(const Scene *sc, Ray r, f32 t_min, f32 t_max, HitRecord *rec, Ray
     bool hit_anything = false;
     f32 closest = t_max;
 
-    for (int i = 0; i < sc->sphere_count; i++) {
+    for (s32 i = 0; i < sc->sphere_count; i++) {
         if (hit_sphere(&sc->spheres[i], r, t_min, closest, &temp)) {
             hit_anything = true;
             closest = temp.t;
             *rec = temp;
         }
     }
-    for (int i = 0; i < sc->quad_count; i++) {
+    for (s32 i = 0; i < sc->quad_count; i++) {
         if (hit_quad(&sc->quads[i], r, t_min, closest, &temp)) {
             hit_anything = true;
             closest = temp.t;
@@ -99,14 +99,14 @@ bool scene_hit(const Scene *sc, Ray r, f32 t_min, f32 t_max, HitRecord *rec, Ray
             rec->is_caustic_receiver = i == sc->caustics.target_quad_idx;
         }
     }
-    for (int i = 0; i < sc->tri_count; i++) {
+    for (s32 i = 0; i < sc->tri_count; i++) {
         if (hit_triangle(&sc->tris[i], r, t_min, closest, &temp)) {
             hit_anything = true;
             closest = temp.t;
             *rec = temp;
         }
     }
-    for (int i = 0; i < sc->box_count; i++) {
+    for (s32 i = 0; i < sc->box_count; i++) {
         if (hit_box(&sc->boxes[i], r, t_min, closest, &temp)) {
             hit_anything = true;
             closest = temp.t;
@@ -129,7 +129,7 @@ Vec3 scene_shadow_tint(const Scene *sc, Ray r, f32 t_min, f32 t_max, RayStats *s
     Vec3 tint = v3(1.f, 1.f, 1.f);
     HitRecord temp = {0};
 
-    for (int i = 0; i < sc->sphere_count; i++) {
+    for (s32 i = 0; i < sc->sphere_count; i++) {
         if (hit_sphere(&sc->spheres[i], r, t_min, t_max, &temp)) {
             const Material *m = &sc->materials[sc->spheres[i].mat_id];
             if (m->type != MAT_DIELECTRIC)
@@ -137,7 +137,7 @@ Vec3 scene_shadow_tint(const Scene *sc, Ray r, f32 t_min, f32 t_max, RayStats *s
             tint = v3_mul(tint, m->albedo);
         }
     }
-    for (int i = 0; i < sc->quad_count; i++) {
+    for (s32 i = 0; i < sc->quad_count; i++) {
         if (hit_quad(&sc->quads[i], r, t_min, t_max, &temp)) {
             const Material *m = &sc->materials[sc->quads[i].mat_id];
             if (m->type != MAT_DIELECTRIC)
@@ -145,7 +145,7 @@ Vec3 scene_shadow_tint(const Scene *sc, Ray r, f32 t_min, f32 t_max, RayStats *s
             tint = v3_mul(tint, m->albedo);
         }
     }
-    for (int i = 0; i < sc->tri_count; i++) {
+    for (s32 i = 0; i < sc->tri_count; i++) {
         if (hit_triangle(&sc->tris[i], r, t_min, t_max, &temp)) {
             const Material *m = &sc->materials[sc->tris[i].mat_id];
             if (m->type != MAT_DIELECTRIC)
@@ -153,7 +153,7 @@ Vec3 scene_shadow_tint(const Scene *sc, Ray r, f32 t_min, f32 t_max, RayStats *s
             tint = v3_mul(tint, m->albedo);
         }
     }
-    for (int i = 0; i < sc->box_count; i++) {
+    for (s32 i = 0; i < sc->box_count; i++) {
         if (hit_box(&sc->boxes[i], r, t_min, t_max, &temp)) {
             const Material *m = &sc->materials[sc->boxes[i].mat_id];
             if (m->type != MAT_DIELECTRIC)
@@ -185,7 +185,7 @@ bool scene_load_config(Scene *sc, const char *path)
     f32 cam_fov = 45.f;
 
     u32 caustic_photons = 400000;
-    int caustic_blur = 3;
+    s32 caustic_blur = 3;
 
     char line[512];
     while (fgets(line, sizeof(line), f)) {
@@ -256,7 +256,7 @@ bool scene_load_config(Scene *sc, const char *path)
             scene_add_sphere(sc, s);
         } else if (!strcmp(key, "quad")) {
             Vec3 q, u, v;
-            int mat_id, unb = 0;
+            s32 mat_id, unb = 0;
             sscanf_s(
                 p + 4, "%f%f%f%f%f%f%f%f%f%d%d",
                 &q.x, &q.y, &q.z, &u.x, &u.y, &u.z, &v.x, &v.y, &v.z, &mat_id, &unb
@@ -282,7 +282,7 @@ bool scene_load_config(Scene *sc, const char *path)
             char obj_path[256];
             Vec3 pos;
             f32 scale;
-            int mat_id, smooth = 1;
+            s32 mat_id, smooth = 1;
             if (sscanf_s(
                 p + 4, "%255s%f%f%f%f%d%d",
                 obj_path, (unsigned)sizeof(obj_path),
@@ -292,7 +292,7 @@ bool scene_load_config(Scene *sc, const char *path)
                     sc->mesh_mat_id = mat_id;
             }
         } else if (!strcmp(key, "caustics")) {
-            int quad_idx = 0, res = 512;
+            s32 quad_idx = 0, res = 512;
             if (sscanf_s(p + 8, "%d%d%u%d", &quad_idx, &res, &caustic_photons, &caustic_blur) >= 2) {
                 caustics_free(&sc->caustics);
                 caustics_init(&sc->caustics, res, res, quad_idx);

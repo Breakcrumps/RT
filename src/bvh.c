@@ -7,8 +7,8 @@
 #include <math.h>
 #include <omp.h>
 
-constexpr int SAH_BINS = 12;
-constexpr int LEAF_MAX_TRIS = 4;
+constexpr s32 SAH_BINS = 12;
+constexpr s32 LEAF_MAX_TRIS = 4;
 
 static inline ALWAYS_INLINE AABB aabb_empty()
 {
@@ -61,7 +61,7 @@ static inline Vec3 tri_centroid(const Triangle *t)
 static inline f32 aabb_intersect(const AABB *b, Ray r, f32 t_min, f32 t_max)
 {
     f32 t0 = t_min, t1 = t_max;
-    for (int a = 0; a < 3; a++) {
+    for (s32 a = 0; a < 3; a++) {
         f32 invD = r.inv_dir.v[a];
         f32 orig = r.origin.v[a];
         f32 s0 = (b->min.v[a] - orig) * invD;
@@ -104,12 +104,12 @@ static u32 build_recursive(
     }
 
     f32 best_cost = FLT_MAX;
-    int best_axis = -1;
+    s32 best_axis = -1;
     f32 best_split_pos = 0.f;
     f32 parent_area = aabb_area(node_box);
 
     if (parent_area > 1e-9f) {
-        for (int axis = 0; axis < 3; axis++) {
+        for (s32 axis = 0; axis < 3; axis++) {
             f32 c_min = cent_box.min.v[axis];
             f32 c_max = cent_box.max.v[axis];
             f32 extent = c_max - c_min;
@@ -117,7 +117,7 @@ static u32 build_recursive(
                 continue;
 
             Bin bins[SAH_BINS];
-            for (int b = 0; b < SAH_BINS; b++) {
+            for (s32 b = 0; b < SAH_BINS; b++) {
                 bins[b].bounds = aabb_empty();
                 bins[b].count = 0;
             }
@@ -125,7 +125,7 @@ static u32 build_recursive(
             f32 scale = SAH_BINS / extent;
             for (u32 i = start; i < end; i++) {
                 u32 tid = tri_indices[i];
-                int b = (all_centroids[tid].v[axis] - c_min) * scale;
+                s32 b = (all_centroids[tid].v[axis] - c_min) * scale;
                 if (b < 0)
                     b = 0;
                 if (b >= SAH_BINS)
@@ -139,7 +139,7 @@ static u32 build_recursive(
             u32 left_count[SAH_BINS - 1], right_count[SAH_BINS - 1];
             AABB l_box = aabb_empty();
             u32 l_sum = 0;
-            for (int i = 0; i < SAH_BINS - 1; i++) {
+            for (s32 i = 0; i < SAH_BINS - 1; i++) {
                 l_sum += bins[i].count;
                 l_box = aabb_grow_box(l_box, bins[i].bounds);
                 left_count[i] = l_sum;
@@ -147,7 +147,7 @@ static u32 build_recursive(
             }
             AABB r_box = aabb_empty();
             u32 r_sum = 0;
-            for (int i = SAH_BINS - 1; i > 0; i--) {
+            for (s32 i = SAH_BINS - 1; i > 0; i--) {
                 r_sum += bins[i].count;
                 r_box = aabb_grow_box(r_box, bins[i].bounds);
                 right_count[i - 1] = r_sum;
@@ -155,7 +155,7 @@ static u32 build_recursive(
             }
 
             f32 bin_width = extent / SAH_BINS;
-            for (int i = 0; i < SAH_BINS - 1; i++) {
+            for (s32 i = 0; i < SAH_BINS - 1; i++) {
                 if (!left_count[i] || !right_count[i])
                     continue;
                 f32 cost = .5f + (left_count[i] * left_area[i] + right_count[i] * right_area[i]) / parent_area;
@@ -253,7 +253,7 @@ bool bvh_hit(const BVH *bvh, Ray r, f32 t_min, f32 t_max, HitRecord *rec, RaySta
         return false;
 
     u32 stack[64];
-    int stack_ptr = 0;
+    s32 stack_ptr = 0;
     stack[stack_ptr++] = 0;
 
     bool hit_anything = false;
@@ -311,7 +311,7 @@ bool bvh_hit_any(const BVH *bvh, Ray r, f32 t_min, f32 t_max, RayStats *stats) {
         return false;
 
     u32 stack[64];
-    int stack_ptr = 0;
+    s32 stack_ptr = 0;
     stack[stack_ptr++] = 0;
     HitRecord temp;
 

@@ -20,8 +20,8 @@ typedef struct camera {
 
 Camera camera(Vec3 lookfrom, Vec3 lookat, Vec3 vup, f32 vfov_deg, f32 aspect);
 struct ray camera_get_ray(
-    const Camera *cam, int px, int py, int width, int height,
-    int sample_idx, int spp, SampleMode mode, u32 *rng_state
+    const Camera *cam, s32 px, s32 py, s32 width, s32 height,
+    s32 sample_idx, s32 spp, SampleMode mode, u32 *rng_state
 );
 
 static inline u32 rng_next(u32 *state)

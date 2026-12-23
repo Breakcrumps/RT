@@ -11,7 +11,7 @@ typedef struct ray {
 typedef struct hit_record {
     Vec3 p, shading_normal, geom_normal;
     f32 t, u, v;
-    int mat_id;
+    s32 mat_id;
     bool front_face, is_caustic_receiver;
 } HitRecord;
 

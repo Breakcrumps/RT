@@ -3,7 +3,7 @@
 #include "ray.h"
 #include <math.h>
 
-Quad quad(Vec3 q, Vec3 u_vec, Vec3 v_vec, bool unbounded, int mat_id)
+Quad quad(Vec3 q, Vec3 u_vec, Vec3 v_vec, bool unbounded, s32 mat_id)
 {
     Vec3 n = v3_cross(u_vec, v_vec);
     Vec3 normal = v3_norm(n);
@@ -84,10 +84,10 @@ bool hit_quad(const Quad *q, Ray r, f32 t_min, f32 t_max, HitRecord *rec)
 bool hit_box(const Box *b, Ray r, f32 t_min, f32 t_max, HitRecord *rec)
 {
     f32 t0 = t_min, t1 = t_max;
-    int hit_axis = -1;
+    s32 hit_axis = -1;
     bool hit_max_slab = false;
 
-    for (int a = 0; a < 3; a++) {
+    for (s32 a = 0; a < 3; a++) {
         f32 invD = r.inv_dir.v[a];
         f32 orig = r.origin.v[a];
         f32 slab0 = (b->min.v[a] - orig) * invD;
@@ -122,8 +122,8 @@ bool hit_box(const Box *b, Ray r, f32 t_min, f32 t_max, HitRecord *rec)
     outward.v[hit_axis] = hit_max_slab ? 1.f : -1.f;
     hit_set_normal(rec, r, outward, outward);
 
-    int u_axis = (hit_axis + 1) % 3;
-    int v_axis = (hit_axis + 2) % 3;
+    s32 u_axis = (hit_axis + 1) % 3;
+    s32 v_axis = (hit_axis + 2) % 3;
     rec->u = (rec->p.v[u_axis] - b->min.v[u_axis]) / (b->max.v[u_axis] - b->min.v[u_axis]);
     rec->v = (rec->p.v[v_axis] - b->min.v[v_axis]) / (b->max.v[v_axis] - b->min.v[v_axis]);
     rec->mat_id = b->mat_id;

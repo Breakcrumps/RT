@@ -43,10 +43,10 @@ typedef struct light {
 } Light;
 
 typedef struct scene {
-    int width, height;
-    int spp;
-    int max_depth;
-    int shadow_samples;
+    s32 width, height;
+    s32 spp;
+    s32 max_depth;
+    s32 shadow_samples;
     SampleMode sample_mode;
 
     Camera camera;
@@ -54,37 +54,37 @@ typedef struct scene {
     Vec3 bg_top;
 
     Material *materials;
-    int mat_count, mat_cap;
+    s32 mat_count, mat_cap;
 
     Light *lights;
-    int light_count, light_cap;
+    s32 light_count, light_cap;
 
     Sphere *spheres;
-    int sphere_count, sphere_cap;
+    s32 sphere_count, sphere_cap;
 
     Quad *quads;
-    int quad_count, quad_cap;
+    s32 quad_count, quad_cap;
 
     Triangle *tris;
-    int tri_count, tri_cap;
+    s32 tri_count, tri_cap;
 
     Box *boxes;
-    int box_count, box_cap;
+    s32 box_count, box_cap;
 
     Triangle *mesh_tris;
     u32 mesh_tri_count, mesh_tri_cap;
 
     BVH mesh_bvh;
-    int mesh_mat_id;
+    s32 mesh_mat_id;
 
     CausticMap caustics;
 } Scene;
 
 typedef struct scene_params {
-    int width, height;
-    int spp;
-    int max_depth;
-    int shadow_samples;
+    s32 width, height;
+    s32 spp;
+    s32 max_depth;
+    s32 shadow_samples;
     SampleMode sample_mode;
     Vec3 cam_from, cam_at, cam_up;
     f32 cam_fov;
@@ -92,10 +92,10 @@ typedef struct scene_params {
 } SceneParams;
 
 static inline ALWAYS_INLINE SceneParams scene_params(
-    int width, int height,
-    int spp,
-    int max_depth,
-    int shadow_samples,
+    s32 width, s32 height,
+    s32 spp,
+    s32 max_depth,
+    s32 shadow_samples,
     SampleMode sample_mode,
     Vec3 cam_from, Vec3 cam_at, Vec3 cam_up,
     f32 cam_fov,
@@ -149,7 +149,7 @@ static inline ALWAYS_INLINE Scene scene_default()
     return scene(scene_params_default());
 }
 
-static inline ALWAYS_INLINE void scene_update_cam(Scene *scene, int width, int height)
+static inline ALWAYS_INLINE void scene_update_cam(Scene *scene, s32 width, s32 height)
 {
     scene->width = width;
     scene->height = height;
@@ -170,8 +170,8 @@ static inline ALWAYS_INLINE void scene_update_cam(Scene *scene, int width, int h
 void scene_free(Scene *sc);
 bool scene_load_config(Scene *sc, const char *path);
 
-int scene_add_material(Scene *sc, Material m);
-int scene_add_light(Scene *sc, Light l);
+s32 scene_add_material(Scene *sc, Material m);
+s32 scene_add_light(Scene *sc, Light l);
 void scene_add_sphere(Scene *sc, Sphere s);
 void scene_add_quad(Scene *sc, Quad q);
 void scene_add_triangle(Scene *sc, Triangle t);
