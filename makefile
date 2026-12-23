@@ -4,7 +4,7 @@ STD := -std=c23
 WARN :=
 INCS := -Isrc -Iexternal
 OMP := -fopenmp
-OPT := -O3 -march=native -ffast-math -flto=auto -s
+OPT := -O3 -march=native -ffast-math -flto=auto -s -lm
 
 SRCS := $(wildcard src/*.c) $(wildcard history/*.c) main.c
 HDRS := $(wildcard src/*.h)

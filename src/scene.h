@@ -21,10 +21,10 @@ typedef enum {
 typedef struct material {
     MaterialType type;
     Vec3 albedo;
-    float fuzz; // Metal roughness [0, 1]
-    float ior; // Refraction
-    float shininess; // Blinn-Phong exponent for diffuse/glossy highlights
-    float ks; // Blinn-Phong specular weight [0, 1]
+    f32 fuzz; // Metal roughness [0, 1]
+    f32 ior; // Refraction
+    f32 shininess; // Blinn-Phong exponent for diffuse/glossy highlights
+    f32 ks; // Blinn-Phong specular weight [0, 1]
 } Material;
 
 typedef enum {
@@ -38,8 +38,8 @@ typedef struct light {
         Vec3 pos, dir;
     };
     Vec3 color;
-    float intensity;
-    float radius; // > 0 enables soft shadow multi-sampling
+    f32 intensity;
+    f32 radius; // > 0 enables soft shadow multi-sampling
 } Light;
 
 typedef struct scene {
@@ -87,7 +87,7 @@ typedef struct scene_params {
     int shadow_samples;
     SampleMode sample_mode;
     Vec3 cam_from, cam_at, cam_up;
-    float cam_fov;
+    f32 cam_fov;
     Vec3 bg_bottom, bg_top;
 } SceneParams;
 
@@ -98,7 +98,7 @@ static inline ALWAYS_INLINE SceneParams scene_params(
     int shadow_samples,
     SampleMode sample_mode,
     Vec3 cam_from, Vec3 cam_at, Vec3 cam_up,
-    float cam_fov,
+    f32 cam_fov,
     Vec3 bg_bottom, Vec3 bg_top
 )
 {
@@ -137,7 +137,7 @@ static inline ALWAYS_INLINE Scene scene(SceneParams params)
 
         .camera = camera(
             params.cam_from, params.cam_at, params.cam_up,
-            params.cam_fov, (float)params.width / params.height
+            params.cam_fov, (f32)params.width / params.height
         ),
 
         .mesh_mat_id = -1, .caustics.target_quad_idx = -1
@@ -154,8 +154,8 @@ static inline ALWAYS_INLINE void scene_update_cam(Scene *scene, int width, int h
     scene->width = width;
     scene->height = height;
 
-    float aspect = (float)width / height;
-    float half_w = aspect * v3_len(scene->camera.vertical) * .5f;
+    f32 aspect = (f32)width / height;
+    f32 half_w = aspect * v3_len(scene->camera.vertical) * .5f;
 
     scene->camera.horizontal = v3_scale(scene->camera.u, 2.f * half_w);
     scene->camera.lower_left = v3_sub(
@@ -178,8 +178,8 @@ void scene_add_triangle(Scene *sc, Triangle t);
 void scene_add_mesh_triangle(Scene *sc, Triangle t);
 void scene_add_box(Scene *sc, Box b);
 
-bool scene_hit(const Scene *sc, struct ray r, float t_min, float t_max, struct hit_record *rec, struct ray_stats *stats);
-Vec3 scene_shadow_tint(const Scene *sc, struct ray r, float t_min, float t_max, struct ray_stats *stats);
+bool scene_hit(const Scene *sc, struct ray r, f32 t_min, f32 t_max, struct hit_record *rec, struct ray_stats *stats);
+Vec3 scene_shadow_tint(const Scene *sc, struct ray r, f32 t_min, f32 t_max, struct ray_stats *stats);
 
 static inline ALWAYS_INLINE void scene_build_bvh(Scene *sc)
 {

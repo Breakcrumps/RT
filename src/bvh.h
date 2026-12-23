@@ -3,7 +3,6 @@
 
 #include "vec.h"
 #include "primitives.h"
-#include "type_aliases.h"
 
 struct ray;
 struct hit_record;
@@ -32,12 +31,12 @@ typedef struct bvh {
     u32 tri_count;
 
     AABB root_bounds;
-    double build_time_sec;
+    f64 build_time_sec;
 } BVH;
 
 void bvh_build(BVH *bvh, const Triangle *src_tris, u32 count);
 void bvh_free(BVH *bvh);
-bool bvh_hit(const BVH *bvh, struct ray r, float t_min, float t_max, struct hit_record *rec, RayStats *stats);
-bool bvh_hit_any(const BVH *bvh, struct ray r, float t_min, float t_max, RayStats *stats);
+bool bvh_hit(const BVH *bvh, struct ray r, f32 t_min, f32 t_max, struct hit_record *rec, RayStats *stats);
+bool bvh_hit_any(const BVH *bvh, struct ray r, f32 t_min, f32 t_max, RayStats *stats);
 
 #endif

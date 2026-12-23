@@ -8,7 +8,7 @@ struct hit_record;
 
 typedef struct sphere {
     Vec3 center;
-    float radius;
+    f32 radius;
     int mat_id;
 } Sphere;
 
@@ -17,7 +17,7 @@ typedef struct quad {
     Vec3 u_vec, v_vec;
     Vec3 normal;
     Vec3 w; // normal / dot(normal, normal) for planar projection
-    float d; // dot(normal, q)
+    f32 d; // dot(normal, q)
     int mat_id;
     bool unbounded;
 } Quad;
@@ -37,9 +37,9 @@ typedef struct box {
 
 Quad quad(Vec3 q, Vec3 u_vec, Vec3 v_vec, bool unbounded, int mat_id);
 
-bool hit_sphere(const Sphere *s, struct ray r, float t_min, float t_max, struct hit_record *rec);
-bool hit_quad(const Quad *q, struct ray r, float t_min, float t_max, struct hit_record *rec);
-bool hit_triangle(const Triangle *tri, struct ray r, float t_min, float t_max, struct hit_record *rec);
-bool hit_box(const Box *b, struct ray r, float t_min, float t_max, struct hit_record *rec);
+bool hit_sphere(const Sphere *s, struct ray r, f32 t_min, f32 t_max, struct hit_record *rec);
+bool hit_quad(const Quad *q, struct ray r, f32 t_min, f32 t_max, struct hit_record *rec);
+bool hit_triangle(const Triangle *tri, struct ray r, f32 t_min, f32 t_max, struct hit_record *rec);
+bool hit_box(const Box *b, struct ray r, f32 t_min, f32 t_max, struct hit_record *rec);
 
 #endif

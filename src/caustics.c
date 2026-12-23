@@ -16,7 +16,7 @@ void caustics_init(CausticMap *cm, int width, int height, int target_quad_idx)
     cm->height = height;
     cm->target_quad_idx = target_quad_idx;
     if (width > 0 && height > 0)
-        cm->data = calloc((size_t)width * height * 3, sizeof(float));
+        cm->data = calloc((size_t)width * height * 3, sizeof(f32));
 }
 
 void caustics_free(CausticMap *cm)
@@ -25,34 +25,34 @@ void caustics_free(CausticMap *cm)
     memset(cm, 0, sizeof(*cm));
 }
 
-static inline float schlick_fresnel(float cosine, float ior)
+static inline f32 schlick_fresnel(f32 cosine, f32 ior)
 {
-    float r0 = (1.f - ior) / (1.f + ior);
+    f32 r0 = (1.f - ior) / (1.f + ior);
     r0 = r0 * r0;
-    float m = 1.f - cosine;
-    float m2 = m * m;
+    f32 m = 1.f - cosine;
+    f32 m2 = m * m;
     return r0 + (1.f - r0) * (m2 * m2 * m);
 }
 
 static inline Vec3 sample_aabb_point(AABB box, u32 *rng)
 {
     return v3(
-        box.min.x + rng_float(rng) * (box.max.x - box.min.x),
-        box.min.y + rng_float(rng) * (box.max.y - box.min.y),
-        box.min.z + rng_float(rng) * (box.max.z - box.min.z)
+        box.min.x + rng_f32(rng) * (box.max.x - box.min.x),
+        box.min.y + rng_f32(rng) * (box.max.y - box.min.y),
+        box.min.z + rng_f32(rng) * (box.max.z - box.min.z)
     );
 }
 
-static float estimate_solid_angle(AABB box, Vec3 light_pos)
+static f32 estimate_solid_angle(AABB box, Vec3 light_pos)
 {
     Vec3 center = v3_scale(v3_add(box.min, box.max), .5f);
     Vec3 ext = v3_scale(v3_sub(box.max, box.min), .5f);
-    float r = v3_len(ext);
-    float d_sq = v3_len_sq(v3_sub(center, light_pos));
+    f32 r = v3_len(ext);
+    f32 d_sq = v3_len_sq(v3_sub(center, light_pos));
     if (d_sq <= r * r)
-        return 4.f * (float)M_PI;
-    float cos_theta = sqrtf(fmaxf(0.f, 1.f - (r * r) / d_sq));
-    return 2.f * (float)M_PI * (1.f - cos_theta);
+        return 4.f * (f32)M_PI;
+    f32 cos_theta = sqrtf(fmaxf(0.f, 1.f - (r * r) / d_sq));
+    return 2.f * (f32)M_PI * (1.f - cos_theta);
 }
 
 static void blur_caustic_map(CausticMap *cm, int radius)
@@ -62,23 +62,23 @@ static void blur_caustic_map(CausticMap *cm, int radius)
 
     int w = cm->width;
     int h = cm->height;
-    float *tmp = calloc((size_t)w * h * 3, sizeof(float));
+    f32 *tmp = calloc((size_t)w * h * 3, sizeof(f32));
     if (!tmp)
         return;
 
-    float sigma = radius * .5f;
-    float inv_2sigma2 = 1.f / (2.f * sigma * sigma);
+    f32 sigma = radius * .5f;
+    f32 inv_2sigma2 = 1.f / (2.f * sigma * sigma);
 
     // Горизонтальный проход
     for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
             Vec3 acc = v3(0.f, 0.f, 0.f);
-            float w_sum = 0.f;
+            f32 w_sum = 0.f;
             for (int dx = -radius; dx <= radius; dx++) {
                 int sx = x + dx;
                 if (sx < 0 || sx >= w)
                     continue;
-                float weight = expf(-(dx * dx) * inv_2sigma2);
+                f32 weight = expf(-(dx * dx) * inv_2sigma2);
                 size_t sidx = ((size_t)y * w + sx) * 3;
                 acc.r += cm->data[sidx] * weight;
                 acc.g += cm->data[sidx + 1] * weight;
@@ -86,7 +86,7 @@ static void blur_caustic_map(CausticMap *cm, int radius)
                 w_sum += weight;
             }
             size_t didx = ((size_t)y * w + x) * 3;
-            float inv_w = w_sum > 0.f ? 1.f / w_sum : 0.f;
+            f32 inv_w = w_sum > 0.f ? 1.f / w_sum : 0.f;
             tmp[didx] = acc.r * inv_w;
             tmp[didx + 1] = acc.g * inv_w;
             tmp[didx + 2] = acc.b * inv_w;
@@ -97,12 +97,12 @@ static void blur_caustic_map(CausticMap *cm, int radius)
     for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
             Vec3 acc = v3(0.f, 0.f, 0.f);
-            float w_sum = 0.f;
+            f32 w_sum = 0.f;
             for (int dy = -radius; dy <= radius; dy++) {
                 int sy = y + dy;
                 if (sy < 0 || sy >= h)
                     continue;
-                float weight = expf(-(dy * dy) * inv_2sigma2);
+                f32 weight = expf(-(dy * dy) * inv_2sigma2);
                 size_t sidx = ((size_t)sy * w + x) * 3;
                 acc.r += tmp[sidx] * weight;
                 acc.g += tmp[sidx + 1] * weight;
@@ -110,7 +110,7 @@ static void blur_caustic_map(CausticMap *cm, int radius)
                 w_sum += weight;
             }
             size_t didx = ((size_t)y * w + x) * 3;
-            float inv_w = w_sum > 0.f ? 1.f / w_sum : 0.f;
+            f32 inv_w = w_sum > 0.f ? 1.f / w_sum : 0.f;
             cm->data[didx] = acc.r * inv_w;
             cm->data[didx + 1] = acc.g * inv_w;
             cm->data[didx + 2] = acc.b * inv_w;
@@ -182,12 +182,12 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
     if (!has_glass)
         return;
 
-    double t0 = omp_get_wtime();
-    memset(cm->data, 0, (size_t)cm->width * cm->height * 3 * sizeof(float));
+    f64 t0 = omp_get_wtime();
+    memset(cm->data, 0, (size_t)cm->width * cm->height * 3 * sizeof(f32));
 
     const Quad *floor_quad = &sc->quads[cm->target_quad_idx];
-    float quad_area = v3_len(v3_cross(floor_quad->u_vec, floor_quad->v_vec));
-    float cell_area = quad_area / (float)(cm->width * cm->height);
+    f32 quad_area = v3_len(v3_cross(floor_quad->u_vec, floor_quad->v_vec));
+    f32 cell_area = quad_area / (f32)(cm->width * cm->height);
     if (cell_area <= 1e-9f)
         return;
 
@@ -197,17 +197,17 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
     target_box.max = v3_add(target_box.max, pad);
 
     Vec3 box_ext = v3_sub(target_box.max, target_box.min);
-    float proj_area = fmaxf(box_ext.x * box_ext.z, .5f * (box_ext.x * box_ext.y + box_ext.y * box_ext.z));
+    f32 proj_area = fmaxf(box_ext.x * box_ext.z, .5f * (box_ext.x * box_ext.y + box_ext.y * box_ext.z));
 
     for (int li = 0; li < sc->light_count; li++) {
         const Light *lt = &sc->lights[li];
 
         Vec3 base_power;
         if (lt->type == LIGHT_POINT) {
-            float omega = estimate_solid_angle(target_box, lt->pos);
-            base_power = v3_scale(lt->color, lt->intensity * omega / (float)photon_count);
+            f32 omega = estimate_solid_angle(target_box, lt->pos);
+            base_power = v3_scale(lt->color, lt->intensity * omega / (f32)photon_count);
         } else {
-            base_power = v3_scale(lt->color, lt->intensity * proj_area / (float)photon_count);
+            base_power = v3_scale(lt->color, lt->intensity * proj_area / (f32)photon_count);
         }
 
         #pragma omp parallel
@@ -238,15 +238,15 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
 
                     if (mat->type == MAT_DIELECTRIC) {
                         passed_glass = true;
-                        float eta = rec.front_face ? (1.f / mat->ior) : mat->ior;
-                        float cos_theta = fminf(v3_dot(v3_neg(r.dir), rec.shading_normal), 1.f);
-                        float sin_theta = sqrtf(fmaxf(0.f, 1.f - cos_theta * cos_theta));
+                        f32 eta = rec.front_face ? (1.f / mat->ior) : mat->ior;
+                        f32 cos_theta = fminf(v3_dot(v3_neg(r.dir), rec.shading_normal), 1.f);
+                        f32 sin_theta = sqrtf(fmaxf(0.f, 1.f - cos_theta * cos_theta));
                         bool cannot_refract = (eta * sin_theta) > 1.f;
-                        float reflect_chance = cannot_refract ? 1.f : schlick_fresnel(cos_theta, mat->ior);
+                        f32 reflect_chance = cannot_refract ? 1.f : schlick_fresnel(cos_theta, mat->ior);
 
                         flux = v3_mul(flux, mat->albedo);
 
-                        if (cannot_refract || rng_float(&rng) < reflect_chance) {
+                        if (cannot_refract || rng_f32(&rng) < reflect_chance) {
                             Vec3 refl = v3_norm(v3_reflect(r.dir, rec.shading_normal));
                             r = ray(v3_add(rec.p, v3_scale(rec.shading_normal, 1e-4f)), refl);
                         } else {
@@ -271,7 +271,7 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
                                 int py = qrec.v * cm->height;
                                 if (px >= 0 && px < cm->width && py >= 0 && py < cm->height) {
                                     // Перевод потока в освещённость (Flux / CellArea) / PI
-                                    float scale = 1.f / (cell_area * (float)M_PI);
+                                    f32 scale = 1.f / (cell_area * (f32)M_PI);
                                     size_t idx = ((size_t)py * cm->width + px) * 3;
                                     #pragma omp atomic
                                     cm->data[idx] += flux.r * scale;
@@ -293,19 +293,19 @@ void caustics_build(CausticMap *cm, const Scene *sc, u32 photon_count, int blur_
     cm->gen_time_sec = omp_get_wtime() - t0;
 }
 
-Vec3 caustics_sample(const CausticMap *cm, float u, float v)
+Vec3 caustics_sample(const CausticMap *cm, f32 u, f32 v)
 {
     if (!cm || !cm->data || cm->width <= 0 || cm->height <= 0)
         return v3(0.f, 0.f, 0.f);
     if (u < 0.f || u > 1.f || v < 0.f || v > 1.f)
         return v3(0.f, 0.f, 0.f);
 
-    float fx = u * cm->width - .5f;
-    float fy = v * cm->height - .5f;
+    f32 fx = u * cm->width - .5f;
+    f32 fy = v * cm->height - .5f;
     int x0 = floorf(fx);
     int y0 = floorf(fy);
-    float tx = fx - x0;
-    float ty = fy - y0;
+    f32 tx = fx - x0;
+    f32 ty = fy - y0;
 
     int x1 = x0 + 1 < cm->width ? x0 + 1 : cm->width - 1;
     int y1 = y0 + 1 < cm->height ? y0 + 1 : cm->height - 1;
@@ -314,15 +314,15 @@ Vec3 caustics_sample(const CausticMap *cm, float u, float v)
     if (y0 < 0)
         y0 = 0;
 
-    const float *c00 = &cm->data[((size_t)y0 * cm->width + x0) * 3];
-    const float *c10 = &cm->data[((size_t)y0 * cm->width + x1) * 3];
-    const float *c01 = &cm->data[((size_t)y1 * cm->width + x0) * 3];
-    const float *c11 = &cm->data[((size_t)y1 * cm->width + x1) * 3];
+    const f32 *c00 = &cm->data[((size_t)y0 * cm->width + x0) * 3];
+    const f32 *c10 = &cm->data[((size_t)y0 * cm->width + x1) * 3];
+    const f32 *c01 = &cm->data[((size_t)y1 * cm->width + x0) * 3];
+    const f32 *c11 = &cm->data[((size_t)y1 * cm->width + x1) * 3];
 
-    float w00 = (1.f - tx) * (1.f - ty);
-    float w10 = tx * (1.f - ty);
-    float w01 = (1.f - tx) * ty;
-    float w11 = tx * ty;
+    f32 w00 = (1.f - tx) * (1.f - ty);
+    f32 w10 = tx * (1.f - ty);
+    f32 w01 = (1.f - tx) * ty;
+    f32 w11 = tx * ty;
 
     return v3(
         w00 * c00[0] + w10 * c10[0] + w01 * c01[0] + w11 * c11[0],

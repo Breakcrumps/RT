@@ -3,11 +3,11 @@
 #include "ray.h"
 #include <math.h>
 
-Camera camera(Vec3 lookfrom, Vec3 lookat, Vec3 vup, float vfov_deg, float aspect)
+Camera camera(Vec3 lookfrom, Vec3 lookat, Vec3 vup, f32 vfov_deg, f32 aspect)
 {
-    float theta = vfov_deg * ((float)M_PI / 180.f);
-    float half_h = tanf(theta * .5f);
-    float half_w = aspect * half_h;
+    f32 theta = vfov_deg * ((f32)M_PI / 180.f);
+    f32 half_h = tanf(theta * .5f);
+    f32 half_w = aspect * half_h;
 
     Camera cam;
     cam.origin = lookfrom;
@@ -27,7 +27,7 @@ Camera camera(Vec3 lookfrom, Vec3 lookat, Vec3 vup, float vfov_deg, float aspect
     return cam;
 }
 
-static inline float radical_inverse_vdc(u32 bits)
+static inline f32 radical_inverse_vdc(u32 bits)
 {
     bits = (bits << 16u) | (bits >> 16u);
     bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
@@ -42,12 +42,12 @@ Ray camera_get_ray(
     int sample_idx, int spp, SampleMode mode, u32 *rng_state
 )
 {
-    float dx = .5f, dy = .5f;
+    f32 dx = .5f, dy = .5f;
 
     if (spp > 1) {
         if (mode == SAMPLE_RANDOM) {
-            dx = rng_float(rng_state);
-            dy = rng_float(rng_state);
+            dx = rng_f32(rng_state);
+            dy = rng_f32(rng_state);
         } else if (mode == SAMPLE_REGULAR) {
             int grid = sqrtf(spp);
             if (grid < 1)
@@ -57,14 +57,14 @@ Ray camera_get_ray(
             dx = (gx + .5f) / grid;
             dy = (gy + .5f) / grid;
         } else if (mode == SAMPLE_HAMMERSLEY) {
-            float jx = rng_float(rng_state);
-            float jy = rng_float(rng_state);
-            dx = fmodf((float)sample_idx / spp + jx, 1.f);
+            f32 jx = rng_f32(rng_state);
+            f32 jy = rng_f32(rng_state);
+            dx = fmodf((f32)sample_idx / spp + jx, 1.f);
             dy = fmodf(radical_inverse_vdc(sample_idx) + jy, 1.f);
         }
     }
 
-    float s = (px + dx) / width, t = (py + dy) / height;
+    f32 s = (px + dx) / width, t = (py + dy) / height;
 
     Vec3 target = v3_add(
         cam->lower_left,

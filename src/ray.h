@@ -10,7 +10,7 @@ typedef struct ray {
 
 typedef struct hit_record {
     Vec3 p, shading_normal, geom_normal;
-    float t, u, v;
+    f32 t, u, v;
     int mat_id;
     bool front_face, is_caustic_receiver;
 } HitRecord;
@@ -24,7 +24,7 @@ static inline ALWAYS_INLINE Ray ray(Vec3 origin, Vec3 dir)
     };
 }
 
-static inline ALWAYS_INLINE Vec3 ray_at(Ray r, float t)
+static inline ALWAYS_INLINE Vec3 ray_at(Ray r, f32 t)
 {
     return v3_add(r.origin, v3_scale(r.dir, t));
 }

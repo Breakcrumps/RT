@@ -78,11 +78,11 @@ void scene_add_box(Scene *sc, Box b)
     sc->boxes[sc->box_count++] = b;
 }
 
-bool scene_hit(const Scene *sc, Ray r, float t_min, float t_max, HitRecord *rec, RayStats *stats)
+bool scene_hit(const Scene *sc, Ray r, f32 t_min, f32 t_max, HitRecord *rec, RayStats *stats)
 {
     HitRecord temp = {0};
     bool hit_anything = false;
-    float closest = t_max;
+    f32 closest = t_max;
 
     for (int i = 0; i < sc->sphere_count; i++) {
         if (hit_sphere(&sc->spheres[i], r, t_min, closest, &temp)) {
@@ -124,7 +124,7 @@ bool scene_hit(const Scene *sc, Ray r, float t_min, float t_max, HitRecord *rec,
 }
 
 // Early-exit shadow ray check (ignores glass/dielectrics so light passes through glass)
-Vec3 scene_shadow_tint(const Scene *sc, Ray r, float t_min, float t_max, RayStats *stats)
+Vec3 scene_shadow_tint(const Scene *sc, Ray r, f32 t_min, f32 t_max, RayStats *stats)
 {
     Vec3 tint = v3(1.f, 1.f, 1.f);
     HitRecord temp = {0};
@@ -182,7 +182,7 @@ bool scene_load_config(Scene *sc, const char *path)
         return false;
 
     Vec3 cam_from = v3(0, 2, 5), cam_at = v3(0, .5f, 0), cam_up = v3(0, 1, 0);
-    float cam_fov = 45.f;
+    f32 cam_fov = 45.f;
 
     u32 caustic_photons = 400000;
     int caustic_blur = 3;
@@ -281,7 +281,7 @@ bool scene_load_config(Scene *sc, const char *path)
         } else if (!strcmp(key, "mesh")) {
             char obj_path[256];
             Vec3 pos;
-            float scale;
+            f32 scale;
             int mat_id, smooth = 1;
             if (sscanf_s(
                 p + 4, "%255s%f%f%f%f%d%d",
@@ -313,7 +313,7 @@ bool scene_load_config(Scene *sc, const char *path)
         caustics_build(&sc->caustics, sc, caustic_photons, caustic_blur);
     sc->camera = camera(
         cam_from, cam_at, cam_up, 
-        cam_fov, (float)sc->width / sc->height
+        cam_fov, (f32)sc->width / sc->height
     );
     return true;
 }

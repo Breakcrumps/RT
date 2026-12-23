@@ -32,7 +32,7 @@ static inline ALWAYS_INLINE AABB aabb_grow_box(AABB a, AABB b)
     return a;
 }
 
-static inline float aabb_area(AABB b)
+static inline f32 aabb_area(AABB b)
 {
     Vec3 e = v3_sub(b.max, b.min);
     if (e.x <= 0.f && e.y <= 0.f && e.z <= 0.f)
@@ -58,16 +58,16 @@ static inline Vec3 tri_centroid(const Triangle *t)
 }
 
 // Быстрый Slab-тест AABB: возвращает дистанцию входа t_near или FLT_MAX при промахе
-static inline float aabb_intersect(const AABB *b, Ray r, float t_min, float t_max)
+static inline f32 aabb_intersect(const AABB *b, Ray r, f32 t_min, f32 t_max)
 {
-    float t0 = t_min, t1 = t_max;
+    f32 t0 = t_min, t1 = t_max;
     for (int a = 0; a < 3; a++) {
-        float invD = r.inv_dir.v[a];
-        float orig = r.origin.v[a];
-        float s0 = (b->min.v[a] - orig) * invD;
-        float s1 = (b->max.v[a] - orig) * invD;
-        float tmin_a = fminf(s0, s1);
-        float tmax_a = fmaxf(s0, s1);
+        f32 invD = r.inv_dir.v[a];
+        f32 orig = r.origin.v[a];
+        f32 s0 = (b->min.v[a] - orig) * invD;
+        f32 s1 = (b->max.v[a] - orig) * invD;
+        f32 tmin_a = fminf(s0, s1);
+        f32 tmax_a = fmaxf(s0, s1);
         t0 = fmaxf(t0, tmin_a);
         t1 = fminf(t1, tmax_a);
     }
@@ -103,16 +103,16 @@ static u32 build_recursive(
         return node_idx;
     }
 
-    float best_cost = FLT_MAX;
+    f32 best_cost = FLT_MAX;
     int best_axis = -1;
-    float best_split_pos = 0.f;
-    float parent_area = aabb_area(node_box);
+    f32 best_split_pos = 0.f;
+    f32 parent_area = aabb_area(node_box);
 
     if (parent_area > 1e-9f) {
         for (int axis = 0; axis < 3; axis++) {
-            float c_min = cent_box.min.v[axis];
-            float c_max = cent_box.max.v[axis];
-            float extent = c_max - c_min;
+            f32 c_min = cent_box.min.v[axis];
+            f32 c_max = cent_box.max.v[axis];
+            f32 extent = c_max - c_min;
             if (extent < 1e-6f)
                 continue;
 
@@ -122,7 +122,7 @@ static u32 build_recursive(
                 bins[b].count = 0;
             }
 
-            float scale = SAH_BINS / extent;
+            f32 scale = SAH_BINS / extent;
             for (u32 i = start; i < end; i++) {
                 u32 tid = tri_indices[i];
                 int b = (all_centroids[tid].v[axis] - c_min) * scale;
@@ -135,7 +135,7 @@ static u32 build_recursive(
             }
 
             // Префиксные и суффиксные площади и счётчики для SAH_BINS - 1 плоскостей разреза
-            float left_area[SAH_BINS - 1], right_area[SAH_BINS - 1];
+            f32 left_area[SAH_BINS - 1], right_area[SAH_BINS - 1];
             u32 left_count[SAH_BINS - 1], right_count[SAH_BINS - 1];
             AABB l_box = aabb_empty();
             u32 l_sum = 0;
@@ -154,11 +154,11 @@ static u32 build_recursive(
                 right_area[i - 1] = aabb_area(r_box);
             }
 
-            float bin_width = extent / SAH_BINS;
+            f32 bin_width = extent / SAH_BINS;
             for (int i = 0; i < SAH_BINS - 1; i++) {
                 if (!left_count[i] || !right_count[i])
                     continue;
-                float cost = .5f + (left_count[i] * left_area[i] + right_count[i] * right_area[i]) / parent_area;
+                f32 cost = .5f + (left_count[i] * left_area[i] + right_count[i] * right_area[i]) / parent_area;
                 if (cost < best_cost) {
                     best_cost = cost;
                     best_axis = axis;
@@ -208,7 +208,7 @@ void bvh_build(BVH *bvh, const Triangle *src_tris, u32 count)
     if (!count)
         return;
 
-    double t0 = omp_get_wtime();
+    f64 t0 = omp_get_wtime();
 
     bvh->tri_count = count;
     bvh->node_cap = count << 1;
@@ -247,7 +247,7 @@ void bvh_free(BVH *bvh)
     memset(bvh, 0, sizeof(*bvh));
 }
 
-bool bvh_hit(const BVH *bvh, Ray r, float t_min, float t_max, HitRecord *rec, RayStats *stats)
+bool bvh_hit(const BVH *bvh, Ray r, f32 t_min, f32 t_max, HitRecord *rec, RayStats *stats)
 {
     if (!bvh || !bvh->node_count)
         return false;
@@ -257,7 +257,7 @@ bool bvh_hit(const BVH *bvh, Ray r, float t_min, float t_max, HitRecord *rec, Ra
     stack[stack_ptr++] = 0;
 
     bool hit_anything = false;
-    float closest = t_max;
+    f32 closest = t_max;
     HitRecord temp;
 
     while (stack_ptr > 0) {
@@ -286,8 +286,8 @@ bool bvh_hit(const BVH *bvh, Ray r, float t_min, float t_max, HitRecord *rec, Ra
 
             if (stats)
                 stats->aabb_tests += 2;
-            float dist_l = aabb_intersect(&bvh->nodes[left_idx].bounds, r, t_min, closest);
-            float dist_r = aabb_intersect(&bvh->nodes[right_idx].bounds, r, t_min, closest);
+            f32 dist_l = aabb_intersect(&bvh->nodes[left_idx].bounds, r, t_min, closest);
+            f32 dist_r = aabb_intersect(&bvh->nodes[right_idx].bounds, r, t_min, closest);
 
             if (dist_l < dist_r) {
                 if (dist_r < FLT_MAX)
@@ -306,7 +306,7 @@ bool bvh_hit(const BVH *bvh, Ray r, float t_min, float t_max, HitRecord *rec, Ra
     return hit_anything;
 }
 
-bool bvh_hit_any(const BVH *bvh, Ray r, float t_min, float t_max, RayStats *stats) {
+bool bvh_hit_any(const BVH *bvh, Ray r, f32 t_min, f32 t_max, RayStats *stats) {
     if (!bvh || !bvh->node_count)
         return false;
 
