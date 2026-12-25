@@ -6,7 +6,7 @@
 
 int main1()
 {
-    constexpr int width  = 800;
+    constexpr int width = 800;
     constexpr int height = 600;
 
     float *fb = calloc((size_t)width * height * 3, sizeof(float));

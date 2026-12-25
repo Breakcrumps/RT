@@ -13,17 +13,13 @@
 #include "src/scene.h"
 #include "src/renderer.h"
 #include "src/image_utils.h"
-#include "history/main1.h"
-#include "history/main2.h"
-#include "history/main3.h"
-#include "history/main4.h"
-#include "history/main5.h"
+#include "history/mains.h"
 
 static bool readl(long *res, const char *str)
 {
     errno = 0;
     char *endptr;
-    long val = strtol(str, &endptr, 10);
+    const long val = strtol(str, &endptr, 10);
     if (errno || *endptr || endptr == str)
         return false;
     *res = val;
@@ -78,7 +74,7 @@ int main(int argc, char **argv)
     u64 total_aabb_tests = 0;
     u64 total_tri_tests = 0;
 
-    double t0 = omp_get_wtime();
+    const double t0 = omp_get_wtime();
 
     #pragma omp parallel for schedule(dynamic, 1) reduction(+:total_aabb_tests, total_tri_tests)
     for (int y = 0; y < sc.height; y++) {
@@ -96,7 +92,7 @@ int main(int argc, char **argv)
             }
             acc = v3_scale(acc, 1.f / sc.spp);
 
-            size_t idx = ((size_t)y * sc.width + x) * 3;
+            const size_t idx = ((size_t)y * sc.width + x) * 3;
             fb[idx] = acc.r;
             fb[idx + 1] = acc.g;
             fb[idx + 2] = acc.b;
@@ -106,8 +102,8 @@ int main(int argc, char **argv)
         total_tri_tests += row_stats.tri_tests;
     }
 
-    double dt = omp_get_wtime() - t0;
-    double px_count = sc.width * sc.height;
+    const double dt = omp_get_wtime() - t0;
+    const double px_count = sc.width * sc.height;
 
     printf("Rendered %dx%d @ %d spp in %.3f s\n", sc.width, sc.height, sc.spp, dt);
     printf(
