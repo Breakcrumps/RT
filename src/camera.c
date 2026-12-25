@@ -5,9 +5,9 @@
 
 Camera camera(Vec3 lookfrom, Vec3 lookat, Vec3 vup, f32 vfov_deg, f32 aspect)
 {
-    f32 theta = vfov_deg * ((f32)M_PI / 180.f);
-    f32 half_h = tanf(theta * .5f);
-    f32 half_w = aspect * half_h;
+    const f32 theta = vfov_deg * ((f32)M_PI / 180.f);
+    const f32 half_h = tanf(theta * .5f);
+    const f32 half_w = aspect * half_h;
 
     Camera cam;
     cam.origin = lookfrom;
@@ -64,7 +64,7 @@ Ray camera_get_ray(
         }
     }
 
-    f32 s = (px + dx) / width, t = (py + dy) / height;
+    const f32 s = (px + dx) / width, t = (py + dy) / height;
 
     Vec3 target = v3_add(
         cam->lower_left,

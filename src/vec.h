@@ -73,7 +73,7 @@ static inline f32 v3_len(Vec3 a)
 
 static inline Vec3 v3_norm(Vec3 a)
 {
-    f32 len = v3_len(a);
+    const f32 len = v3_len(a);
     return len > 0.f ? v3_scale(a, 1.f / len) : v3(0.f, 0.f, 0.f);
 }
 
@@ -94,8 +94,8 @@ static inline ALWAYS_INLINE Vec3 v3_reflect(Vec3 v, Vec3 n)
 
 static inline Vec3 v3_refract(Vec3 uv, Vec3 n, f32 eta, f32 cos_theta)
 {
-    Vec3 r_perp = v3_scale(v3_add(uv, v3_scale(n, cos_theta)), eta);
-    Vec3 r_par  = v3_scale(n, -sqrtf(fabsf(1.f - v3_len_sq(r_perp))));
+    const Vec3 r_perp = v3_scale(v3_add(uv, v3_scale(n, cos_theta)), eta);
+    const Vec3 r_par  = v3_scale(n, -sqrtf(fabsf(1.f - v3_len_sq(r_perp))));
     return v3_add(r_perp, r_par);
 }
 

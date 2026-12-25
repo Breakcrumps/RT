@@ -32,6 +32,8 @@ static bool readl(long *res, const char *str)
 
 int main(int argc, char **argv)
 {
+    setvbuf(stdout, NULL, _IOFBF, 1000);
+    
     if (argc == 2 && !strcmp(argv[1], "history")) {
         main1(), main2();
         char *params[] = { argv[0], NULL };

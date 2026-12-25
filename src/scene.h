@@ -154,8 +154,8 @@ static inline ALWAYS_INLINE void scene_update_cam(Scene *scene, s32 width, s32 h
     scene->width = width;
     scene->height = height;
 
-    f32 aspect = (f32)width / height;
-    f32 half_w = aspect * v3_len(scene->camera.vertical) * .5f;
+    const f32 aspect = (f32)width / height;
+    const f32 half_w = aspect * v3_len(scene->camera.vertical) * .5f;
 
     scene->camera.horizontal = v3_scale(scene->camera.u, 2.f * half_w);
     scene->camera.lower_left = v3_sub(

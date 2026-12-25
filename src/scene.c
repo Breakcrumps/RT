@@ -285,7 +285,7 @@ bool scene_load_config(Scene *sc, const char *path)
             s32 mat_id, smooth = 1;
             if (sscanf_s(
                 p + 4, "%255s%f%f%f%f%d%d",
-                obj_path, (unsigned)sizeof(obj_path),
+                obj_path, sizeof(obj_path),
                 &pos.x, &pos.y, &pos.z, &scale, &mat_id, &smooth) >= 6
             ) {
                 if (scene_load_obj_mesh(sc, obj_path, pos, scale, mat_id, smooth != 0))

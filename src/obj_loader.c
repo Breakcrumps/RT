@@ -83,7 +83,7 @@ bool scene_load_obj_mesh(Scene *sc, const char *filename, Vec3 pos, float scale,
     Vec3 center = v3(.5f * (bmin.x + bmax.x), bmin.y, .5f * (bmin.z + bmax.z)); // Опора по низу (min.y)
     Vec3 extent = v3_sub(bmax, bmin);
     float max_dim = fmaxf(extent.x, fmaxf(extent.y, extent.z));
-    float norm_scale = (max_dim > 1e-8f) ? (scale / max_dim) : 1.f;
+    float norm_scale = max_dim > 1e-8f ? (scale / max_dim) : 1.f;
 
     bool file_has_normals = attrib.num_normals > 0;
     Vec3 *computed_vnorms = NULL;

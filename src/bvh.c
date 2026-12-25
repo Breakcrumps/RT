@@ -34,7 +34,7 @@ static inline ALWAYS_INLINE AABB aabb_grow_box(AABB a, AABB b)
 
 static inline f32 aabb_area(AABB b)
 {
-    Vec3 e = v3_sub(b.max, b.min);
+    const Vec3 e = v3_sub(b.max, b.min);
     if (e.x <= 0.f && e.y <= 0.f && e.z <= 0.f)
         return 0.f;
     return 2.f * (e.x * e.y + e.y * e.z + e.z * e.x);
@@ -46,7 +46,7 @@ static inline AABB tri_bounds(const Triangle *t)
     b = aabb_grow_point(b, t->v0);
     b = aabb_grow_point(b, t->v1);
     b = aabb_grow_point(b, t->v2);
-    Vec3 eps = v3(1e-5f, 1e-5f, 1e-5f);
+    const Vec3 eps = v3(1e-5f, 1e-5f, 1e-5f);
     b.min = v3_sub(b.min, eps);
     b.max = v3_add(b.max, eps);
     return b;
@@ -62,12 +62,12 @@ static inline f32 aabb_intersect(const AABB *b, Ray r, f32 t_min, f32 t_max)
 {
     f32 t0 = t_min, t1 = t_max;
     for (s32 a = 0; a < 3; a++) {
-        f32 invD = r.inv_dir.v[a];
-        f32 orig = r.origin.v[a];
-        f32 s0 = (b->min.v[a] - orig) * invD;
-        f32 s1 = (b->max.v[a] - orig) * invD;
-        f32 tmin_a = fminf(s0, s1);
-        f32 tmax_a = fmaxf(s0, s1);
+        const f32 invD = r.inv_dir.v[a];
+        const f32 orig = r.origin.v[a];
+        const f32 s0 = (b->min.v[a] - orig) * invD;
+        const f32 s1 = (b->max.v[a] - orig) * invD;
+        const f32 tmin_a = fminf(s0, s1);
+        const f32 tmax_a = fmaxf(s0, s1);
         t0 = fmaxf(t0, tmin_a);
         t1 = fminf(t1, tmax_a);
     }
@@ -84,8 +84,8 @@ static u32 build_recursive(
     const Vec3 *all_centroids, u32 start, u32 end
 )
 {
-    u32 node_idx = bvh->node_count++;
-    u32 count = end - start;
+    const u32 node_idx = bvh->node_count++;
+    const u32 count = end - start;
 
     AABB node_box = aabb_empty();
     AABB cent_box = aabb_empty();
@@ -106,13 +106,13 @@ static u32 build_recursive(
     f32 best_cost = FLT_MAX;
     s32 best_axis = -1;
     f32 best_split_pos = 0.f;
-    f32 parent_area = aabb_area(node_box);
+    const f32 parent_area = aabb_area(node_box);
 
     if (parent_area > 1e-9f) {
         for (s32 axis = 0; axis < 3; axis++) {
-            f32 c_min = cent_box.min.v[axis];
-            f32 c_max = cent_box.max.v[axis];
-            f32 extent = c_max - c_min;
+            const f32 c_min = cent_box.min.v[axis];
+            const f32 c_max = cent_box.max.v[axis];
+            const f32 extent = c_max - c_min;
             if (extent < 1e-6f)
                 continue;
 
@@ -122,7 +122,7 @@ static u32 build_recursive(
                 bins[b].count = 0;
             }
 
-            f32 scale = SAH_BINS / extent;
+            const f32 scale = SAH_BINS / extent;
             for (u32 i = start; i < end; i++) {
                 u32 tid = tri_indices[i];
                 s32 b = (all_centroids[tid].v[axis] - c_min) * scale;
@@ -154,7 +154,7 @@ static u32 build_recursive(
                 right_area[i - 1] = aabb_area(r_box);
             }
 
-            f32 bin_width = extent / SAH_BINS;
+            const f32 bin_width = extent / SAH_BINS;
             for (s32 i = 0; i < SAH_BINS - 1; i++) {
                 if (!left_count[i] || !right_count[i])
                     continue;
@@ -196,7 +196,7 @@ static u32 build_recursive(
 
     bvh->nodes[node_idx].tri_count = 0;
     build_recursive(bvh, tri_indices, all_bounds, all_centroids, start, mid);
-    u32 right_idx = build_recursive(bvh, tri_indices, all_bounds, all_centroids, mid, end);
+    const u32 right_idx = build_recursive(bvh, tri_indices, all_bounds, all_centroids, mid, end);
     bvh->nodes[node_idx].right_child = right_idx;
 
     return node_idx;
@@ -208,7 +208,7 @@ void bvh_build(BVH *bvh, const Triangle *src_tris, u32 count)
     if (!count)
         return;
 
-    f64 t0 = omp_get_wtime();
+    const f64 t0 = omp_get_wtime();
 
     bvh->tri_count = count;
     bvh->node_cap = count << 1;
@@ -261,7 +261,7 @@ bool bvh_hit(const BVH *bvh, Ray r, f32 t_min, f32 t_max, HitRecord *rec, RaySta
     HitRecord temp;
 
     while (stack_ptr > 0) {
-        u32 idx = stack[--stack_ptr];
+        const u32 idx = stack[--stack_ptr];
         const BVHNode *node = &bvh->nodes[idx];
 
         if (stats)
@@ -281,13 +281,13 @@ bool bvh_hit(const BVH *bvh, Ray r, f32 t_min, f32 t_max, HitRecord *rec, RaySta
             }
         } else {
             // Ordered traversal: сначала проверяем ближайшего потомка, чтобы быстрее сужать closest
-            u32 left_idx = idx + 1;
-            u32 right_idx = node->right_child;
+            const u32 left_idx = idx + 1;
+            const u32 right_idx = node->right_child;
 
             if (stats)
                 stats->aabb_tests += 2;
-            f32 dist_l = aabb_intersect(&bvh->nodes[left_idx].bounds, r, t_min, closest);
-            f32 dist_r = aabb_intersect(&bvh->nodes[right_idx].bounds, r, t_min, closest);
+            const f32 dist_l = aabb_intersect(&bvh->nodes[left_idx].bounds, r, t_min, closest);
+            const f32 dist_r = aabb_intersect(&bvh->nodes[right_idx].bounds, r, t_min, closest);
 
             if (dist_l < dist_r) {
                 if (dist_r < FLT_MAX)
@@ -306,7 +306,8 @@ bool bvh_hit(const BVH *bvh, Ray r, f32 t_min, f32 t_max, HitRecord *rec, RaySta
     return hit_anything;
 }
 
-bool bvh_hit_any(const BVH *bvh, Ray r, f32 t_min, f32 t_max, RayStats *stats) {
+bool bvh_hit_any(const BVH *bvh, Ray r, f32 t_min, f32 t_max, RayStats *stats)
+{
     if (!bvh || !bvh->node_count)
         return false;
 
@@ -316,7 +317,7 @@ bool bvh_hit_any(const BVH *bvh, Ray r, f32 t_min, f32 t_max, RayStats *stats) {
     HitRecord temp;
 
     while (stack_ptr > 0) {
-        u32 idx = stack[--stack_ptr];
+        const u32 idx = stack[--stack_ptr];
         const BVHNode *node = &bvh->nodes[idx];
 
         if (stats)

@@ -5,8 +5,8 @@
 
 Quad quad(Vec3 q, Vec3 u_vec, Vec3 v_vec, bool unbounded, s32 mat_id)
 {
-    Vec3 n = v3_cross(u_vec, v_vec);
-    Vec3 normal = v3_norm(n);
+    const Vec3 n = v3_cross(u_vec, v_vec);
+    const Vec3 normal = v3_norm(n);
     return (Quad){
         .q = q,
         .u_vec = u_vec,
@@ -21,14 +21,14 @@ Quad quad(Vec3 q, Vec3 u_vec, Vec3 v_vec, bool unbounded, s32 mat_id)
 
 bool hit_sphere(const Sphere *s, Ray r, f32 t_min, f32 t_max, HitRecord *rec)
 {
-    Vec3 oc = v3_sub(r.origin, s->center);
-    f32 b = v3_dot(oc, r.dir);
-    f32 c = v3_len_sq(oc) - s->radius * s->radius;
-    f32 disc = b * b - c;
+    const Vec3 oc = v3_sub(r.origin, s->center);
+    const f32 b = v3_dot(oc, r.dir);
+    const f32 c = v3_len_sq(oc) - s->radius * s->radius;
+    const f32 disc = b * b - c;
     if (disc < 0.f)
         return false;
 
-    f32 sqrtd = sqrtf(disc);
+    const f32 sqrtd = sqrtf(disc);
     f32 root = -b - sqrtd;
     if (root < t_min || root > t_max) {
         root = -b + sqrtd;
@@ -38,11 +38,11 @@ bool hit_sphere(const Sphere *s, Ray r, f32 t_min, f32 t_max, HitRecord *rec)
 
     rec->t = root;
     rec->p = ray_at(r, root);
-    Vec3 outward = v3_scale(v3_sub(rec->p, s->center), 1.f / s->radius);
+    const Vec3 outward = v3_scale(v3_sub(rec->p, s->center), 1.f / s->radius);
     hit_set_normal(rec, r, outward, outward);
 
-    f32 theta = acosf(fmaxf(-1.f, fminf(1.f, -outward.y)));
-    f32 phi = atan2f(-outward.z, outward.x) + (f32)M_PI;
+    const f32 theta = acosf(fmaxf(-1.f, fminf(1.f, -outward.y)));
+    const f32 phi = atan2f(-outward.z, outward.x) + (f32)M_PI;
     rec->u = phi / (2.f * (f32)M_PI);
     rec->v = theta / (f32)M_PI;
     rec->mat_id = s->mat_id;
@@ -51,18 +51,18 @@ bool hit_sphere(const Sphere *s, Ray r, f32 t_min, f32 t_max, HitRecord *rec)
 
 bool hit_quad(const Quad *q, Ray r, f32 t_min, f32 t_max, HitRecord *rec)
 {
-    f32 denom = v3_dot(q->normal, r.dir);
+    const f32 denom = v3_dot(q->normal, r.dir);
     if (fabsf(denom) < 1e-7f)
         return false;
 
-    f32 t = (q->d - v3_dot(q->normal, r.origin)) / denom;
+    const f32 t = (q->d - v3_dot(q->normal, r.origin)) / denom;
     if (t < t_min || t > t_max)
         return false;
 
-    Vec3 p = ray_at(r, t);
-    Vec3 planar = v3_sub(p, q->q);
-    f32 alpha = v3_dot(q->w, v3_cross(planar, q->v_vec));
-    f32 beta = v3_dot(q->w, v3_cross(q->u_vec, planar));
+    const Vec3 p = ray_at(r, t);
+    const Vec3 planar = v3_sub(p, q->q);
+    const f32 alpha = v3_dot(q->w, v3_cross(planar, q->v_vec));
+    const f32 beta = v3_dot(q->w, v3_cross(q->u_vec, planar));
 
     if (!q->unbounded) {
         if (alpha < 0.f || alpha > 1.f || beta < 0.f || beta > 1.f)
@@ -88,8 +88,8 @@ bool hit_box(const Box *b, Ray r, f32 t_min, f32 t_max, HitRecord *rec)
     bool hit_max_slab = false;
 
     for (s32 a = 0; a < 3; a++) {
-        f32 invD = r.inv_dir.v[a];
-        f32 orig = r.origin.v[a];
+        const f32 invD = r.inv_dir.v[a];
+        const f32 orig = r.origin.v[a];
         f32 slab0 = (b->min.v[a] - orig) * invD;
         f32 slab1 = (b->max.v[a] - orig) * invD;
         bool swapped = false;
@@ -122,8 +122,8 @@ bool hit_box(const Box *b, Ray r, f32 t_min, f32 t_max, HitRecord *rec)
     outward.v[hit_axis] = hit_max_slab ? 1.f : -1.f;
     hit_set_normal(rec, r, outward, outward);
 
-    s32 u_axis = (hit_axis + 1) % 3;
-    s32 v_axis = (hit_axis + 2) % 3;
+    const s32 u_axis = (hit_axis + 1) % 3;
+    const s32 v_axis = (hit_axis + 2) % 3;
     rec->u = (rec->p.v[u_axis] - b->min.v[u_axis]) / (b->max.v[u_axis] - b->min.v[u_axis]);
     rec->v = (rec->p.v[v_axis] - b->min.v[v_axis]) / (b->max.v[v_axis] - b->min.v[v_axis]);
     rec->mat_id = b->mat_id;
@@ -132,37 +132,37 @@ bool hit_box(const Box *b, Ray r, f32 t_min, f32 t_max, HitRecord *rec)
 
 bool hit_triangle(const Triangle *tri, Ray r, f32 t_min, f32 t_max, HitRecord *rec)
 {
-    Vec3 e1 = v3_sub(tri->v1, tri->v0);
-    Vec3 e2 = v3_sub(tri->v2, tri->v0);
-    Vec3 pvec = v3_cross(r.dir, e2);
-    f32 det = v3_dot(e1, pvec);
+    const Vec3 e1 = v3_sub(tri->v1, tri->v0);
+    const Vec3 e2 = v3_sub(tri->v2, tri->v0);
+    const Vec3 pvec = v3_cross(r.dir, e2);
+    const f32 det = v3_dot(e1, pvec);
 
     if (fabsf(det) < 1e-8f)
         return false;
-    f32 inv_det = 1.f / det;
+    const f32 inv_det = 1.f / det;
 
-    Vec3 tvec = v3_sub(r.origin, tri->v0);
-    f32 u = v3_dot(tvec, pvec) * inv_det;
+    const Vec3 tvec = v3_sub(r.origin, tri->v0);
+    const f32 u = v3_dot(tvec, pvec) * inv_det;
     if (u < 0.f || u > 1.f)
         return false;
 
-    Vec3 qvec = v3_cross(tvec, e1);
-    f32 v = v3_dot(r.dir, qvec) * inv_det;
+    const Vec3 qvec = v3_cross(tvec, e1);
+    const f32 v = v3_dot(r.dir, qvec) * inv_det;
     if (v < 0.f || u + v > 1.f)
         return false;
 
-    f32 t = v3_dot(e2, qvec) * inv_det;
+    const f32 t = v3_dot(e2, qvec) * inv_det;
     if (t < t_min || t > t_max)
         return false;
 
-    f32 w = 1.f - u - v;
+    const f32 w = 1.f - u - v;
     rec->t = t;
     rec->p = ray_at(r, t);
     rec->u = w * tri->uv0.x + u * tri->uv1.x + v * tri->uv2.x;
     rec->v = w * tri->uv0.y + u * tri->uv1.y + v * tri->uv2.y;
 
-    Vec3 geom_outward = v3_norm(v3_cross(e1, e2));
-    Vec3 shading_outward = tri->has_vertex_normals
+    const Vec3 geom_outward = v3_norm(v3_cross(e1, e2));
+    const Vec3 shading_outward = tri->has_vertex_normals
         ? v3_norm(v3_add(
             v3_scale(tri->n0, w),
             v3_add(v3_scale(tri->n1, u), v3_scale(tri->n2, v))
